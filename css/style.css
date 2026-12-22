@@ -44,6 +44,8 @@ body {
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
+.gnuinu-home { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -8px 0 -8px -10px; flex-shrink: 0; }
+.gnuinu-home + .brand { margin-right: auto; }
 .brand { font-weight: 800; font-size: 18px; letter-spacing: 0.5px; }
 .topbar-right { display: flex; gap: 8px; align-items: center; }
 .coin-badge {
