@@ -1,8 +1,8 @@
 /* ============================================================
  * store.js — 엽전(코인)·과금·광고 스캐폴딩
  *  - 엽전: 앱 내 재화 (localStorage)
- *  - 광고: 플레이스홀더 (실제 SDK 연동 지점 명시)
- *  - 결제: 준비중 UI (IAP/PG 연동 지점 명시)
+ *  - 진열 알바: 넘어진 상품을 세우면 엽전 지급
+ *  - 광고, 결제: 화면에는 내놓지 않음. 나중에 붙일 자리만 아래에 남겨 둠
  * ============================================================ */
 (function (global) {
   'use strict';
@@ -23,10 +23,12 @@
   const REWARDS = {
     signup: 30,      // 최초 가입 보너스
     attendance: 5,   // 일일 출석
-    ad: 3,           // 광고 시청 1회
+    work: 3,         // 진열 알바 1회
+    stampCard: 10,   // 도장 열 개를 채웠을 때
   };
 
-  const AD_DAILY_LIMIT = 3;
+  const WORK_DAILY_LIMIT = 3;
+  const STAMPS = 10;
 
   /* ---------- 결제 상품 정의 (스토어 연동 준비용) ---------- */
   const IAP_PACKAGES = [
@@ -83,24 +85,26 @@
   }
 
   // 출석
+  function stampCount() { return getState().stamps || 0; }
   function canAttend(todayKey) { return getState().attendDate !== todayKey; }
   function attend(todayKey) {
     if (!canAttend(todayKey)) return false;
-    setState({ attendDate: todayKey });
-    addCoins(REWARDS.attendance);
+    const n = stampCount() + 1;
+    setState({ attendDate: todayKey, stamps: n });
+    addCoins(REWARDS.attendance + (n % STAMPS === 0 ? REWARDS.stampCard : 0));
     return true;
   }
 
-  // 광고 시청 횟수
-  function adCountToday(todayKey) {
+  // 진열 알바 횟수 (예전 '광고 보기' 횟수와 같은 칸을 씁니다)
+  function workCountToday(todayKey) {
     const s = getState();
     return s.adDate === todayKey ? (s.adCount || 0) : 0;
   }
-  function canWatchAd(todayKey) { return adCountToday(todayKey) < AD_DAILY_LIMIT; }
-  function recordAdWatch(todayKey) {
-    const cnt = adCountToday(todayKey) + 1;
+  function canWork(todayKey) { return workCountToday(todayKey) < WORK_DAILY_LIMIT; }
+  function recordWork(todayKey) {
+    const cnt = workCountToday(todayKey) + 1;
     setState({ adDate: todayKey, adCount: cnt });
-    addCoins(REWARDS.ad);
+    addCoins(REWARDS.work);
     return cnt;
   }
 
@@ -171,12 +175,12 @@
   }
 
   global.Store = {
-    PRICES, REWARDS, AD_DAILY_LIMIT, IAP_PACKAGES,
+    PRICES, REWARDS, WORK_DAILY_LIMIT, STAMPS, IAP_PACKAGES,
     getProfile, saveProfile, clearProfile,
     getCoins, initCoins, addCoins, spendCoins,
     getState, setState,
-    canAttend, attend,
-    adCountToday, canWatchAd, recordAdWatch,
+    canAttend, attend, stampCount,
+    workCountToday, canWork, recordWork,
     isWeeklyUnlocked, unlockWeekly,
     isDeepUnlocked, unlockDeep,
     isMatchUnlocked, unlockMatch, getLastPartner, saveLastPartner,

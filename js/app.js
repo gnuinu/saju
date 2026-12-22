@@ -9,12 +9,11 @@
 
   let profile = null;   // 사용자 프로필
   let saju = null;      // 계산된 사주
-  let currentTarot = null;
 
+  const HANJA = { 목: '木', 화: '火', 토: '土', 금: '金', 수: '水' };
   const todayKey = () => Fortune.dateKey(new Date());
   const profileSig = (p) => [p.name, p.year, p.month, p.day, p.hourUnknown ? 'x' : p.hour + ':' + p.minute].join('|');
-  // 일간 상징("보석과 칼날 💎")에서 이모지/이름 분리
-  const symEmoji = (dm) => dm.symbol.split(' ').pop();
+  // 일간 상징("보석과 칼날 ")에서 이름만
   const symName = (dm) => dm.symbol.split(' ').slice(0, -1).join(' ');
   // 만 나이
   function ageOf(p) {
@@ -27,6 +26,8 @@
 
   /* ==================== 초기화 ==================== */
   function init() {
+    $$('[data-art]').forEach(el => { el.outerHTML = Art[el.dataset.art] ? Art[el.dataset.art]() : Art.icon(el.dataset.art); });
+    $('#storefront').innerHTML = Art.storefront();
     populateFormSelects();
     bindGlobalEvents();
 
@@ -72,7 +73,7 @@
     if (calType() === 'solar') {
       leapLine.classList.add('hidden');
       $('#in-leap').checked = false;
-      rebuildDayOptions(31);
+      rebuildDayOptions(new Date(y, m, 0).getDate());
       preview.textContent = '';
       return;
     }
@@ -92,7 +93,7 @@
 
     const s = Lunar.lunarToSolar(y, m, isLeap, +$('#in-day').value);
     preview.innerHTML = s
-      ? `📅 양력으로는 <b>${s.year}년 ${s.month}월 ${s.day}일</b>이에요`
+      ? `양력으로는 <b>${s.year}년 ${s.month}월 ${s.day}일</b>이에요`
       : '';
   }
 
@@ -133,7 +134,7 @@
       if (isLunar) {
         const s = Lunar.lunarToSolar(inY, inM, isLeap, inD);
         if (!s) {
-          toast(`음력 ${inY}년 ${isLeap ? '윤' : ''}${inM}월 ${inD}일은 없는 날짜예요 🙏`);
+          toast(`음력 ${inY}년 ${isLeap ? '윤' : ''}${inM}월 ${inD}일은 없는 날짜예요 `);
           return;
         }
         sy = s.year; sm = s.month; sd = s.day;
@@ -154,15 +155,22 @@
       // 양력 날짜 유효성 (음력은 위 변환에서 이미 검증됨)
       const dt = new Date(p.year, p.month - 1, p.day);
       if (dt.getMonth() + 1 !== p.month || dt.getDate() !== p.day) {
-        toast('존재하지 않는 날짜예요. 다시 확인해 주세요 🙏');
+        toast('존재하지 않는 날짜예요. 다시 확인해 주세요 ');
         return;
       }
       Store.saveProfile(p);
       profile = p;
-      if (Store.initCoins()) {
-        setTimeout(() => toast('🎁 첫 방문 선물 엽전 ' + Store.REWARDS.signup + '냥 지급!'), 600);
-      }
-      startApp();
+      const first = Store.initCoins();
+      // 문이 열리고 들어간다
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      $('#storefront').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+      $('#storefront').classList.add('open');
+      setTimeout(() => {
+        $('#storefront').classList.remove('open');
+        startApp(true);
+        window.scrollTo(0, 0);
+        if (first) toast('첫 방문 선물로 엽전 ' + Store.REWARDS.signup + '냥을 드렸어요');
+      }, still ? 0 : 900);
     });
 
     // 탭
@@ -176,14 +184,17 @@
     $('#btn-settings').addEventListener('click', openProfileEditor);
   }
 
-  function startApp() {
+  function startApp(printing) {
     saju = Saju.computeSaju(profile);
     Store.initCoins();
     $('#onboarding').classList.add('hidden');
     $('#main').classList.remove('hidden');
     $('#bottom-nav').classList.remove('hidden');
+    $('#coin-badge').classList.remove('hidden');
+    $('#btn-settings').classList.remove('hidden');
+    switchTab('home');
     renderCoins();
-    renderHome();
+    renderHome(printing);
     renderSaju();
     renderTarot();
     renderMatch();
@@ -194,11 +205,20 @@
   function switchTab(name) {
     $$('.tab').forEach(t => t.classList.remove('active'));
     $('#tab-' + name).classList.add('active');
-    $$('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    $$('.nav-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === name);
+      b.toggleAttribute('aria-current', b.dataset.tab === name);
+    });
     window.scrollTo({ top: 0 });
   }
 
-  function renderCoins() {
+  function renderCoins(bump) {
+    if (bump) {
+      const badge = $('#coin-badge');
+      badge.classList.remove('bump');
+      void badge.offsetWidth;
+      badge.classList.add('bump');
+    }
     const c = Store.getCoins() || 0;
     $('#coin-amount').textContent = c;
     const el = $('#shop-balance-num');
@@ -206,85 +226,80 @@
   }
 
   /* ==================== 홈 (오늘의 운세) ==================== */
-  function renderHome() {
+  function renderHome(printing) {
     const today = new Date();
     const f = Fortune.dailyFortune(saju, today);
-    const dm = SajuData.DAY_MASTER[saju.dayMasterName];
-    const dateStr = today.getFullYear() + '년 ' + (today.getMonth() + 1) + '월 ' + today.getDate() + '일 (' + '일월화수목금토'[today.getDay()] + ')';
-
-    const cats = [
-      { name: '💰 재물운', key: 'money', desc: f.money },
-      { name: '💕 애정운', key: 'love', desc: f.love },
-      { name: '💼 직장·학업', key: 'work', desc: f.work },
-      { name: '🍀 건강운', key: 'health', desc: f.health },
-    ];
+    const dateStr = today.getFullYear() + '. ' + (today.getMonth() + 1) + '. ' + today.getDate() + ' (' + '일월화수목금토'[today.getDay()] + ')';
+    const line = (k, v) => `<div class="r-line"><span>${k}</span><i></i><b>${v}</b></div>`;
+    const cats = [['재물운', 'money'], ['애정운', 'love'], ['직장·학업운', 'work'], ['건강운', 'health']];
 
     $('#tab-home').innerHTML = `
-      <div class="section-head">
-        <div class="greeting">어서 오세요, ${esc(profile.name)}님 ${symEmoji(dm) || '🏪'}</div>
-        <div class="date-line">${dateStr} · <span class="iljin-chip">오늘의 ${term('일진')} ${f.day.name} (${f.day.hanja})</span></div>
-      </div>
-
-      <div class="card">
-        <div class="score-hero">
-          <div class="score-num">${f.scores.total}<small> 점</small></div>
-          <div class="headline">「 ${f.headline} 」</div>
-        </div>
-        <p class="fortune-text">${f.total}</p>
-        ${f.relComment ? `<div class="rel-comment">✨ ${f.relComment}</div>` : ''}
-      </div>
-
-      <div class="card">
-        <div class="card-title">📊 분야별 운세</div>
-        ${cats.map(c => `
-          <div class="cat-row">
-            <div class="cat-name">${c.name}</div>
-            <div class="cat-bar-wrap"><div class="cat-bar" style="width:${f.scores[c.key]}%"></div></div>
-            <div class="cat-score">${f.scores[c.key]}</div>
+      <div class="home-layout">
+        <div class="printer ${printing ? 'printing' : ''}">
+          <div class="printer-slot"></div>
+          <div class="paper-window">
+            <article class="paper">
+              <div class="r-shop">운세 편의점</div>
+              <div class="r-meta"><span>${dateStr}</span><span>${term('일진')} ${f.day.name}(${f.day.hanja})</span></div>
+              <div class="r-meta"><span>손님</span><b>${esc(profile.name)} 님</b></div>
+              <hr class="double"/>
+              <h1 class="r-head">${f.headline}</h1>
+              <div class="r-total"><span>오늘의 총운</span><b>${f.scores.total}<small>점</small></b></div>
+              <p>${f.total}</p>
+              ${f.relComment ? `<p class="r-extra">${f.relComment}</p>` : ''}
+              <hr/>
+              ${cats.map(([name, key]) => `<div class="r-item">${line(name, f.scores[key] + '점')}<p>${f[key]}</p></div>`).join('')}
+              <hr/>
+              <div class="r-sub">오늘 드리는 덤</div>
+              ${line('행운의 색', f.lucky.color)}${line('행운의 숫자', f.lucky.number)}${line('행운의 방향', f.lucky.direction)}${line('행운의 물건', f.lucky.item)}${line('행운의 음식', f.lucky.food)}
+              <p class="r-foot">내 사주에 부족한 ${f.lucky.elem} 기운을 채워 주는 것들로 골랐어요.</p>
+              <div class="barcode" aria-hidden="true"></div>
+              <p class="r-foot">재미로 보는 참고 자료입니다</p>
+            </article>
           </div>
-          <div class="cat-desc">${c.desc}</div>
-        `).join('')}
-      </div>
-
-      <div class="card">
-        <div class="card-title">🍀 오늘의 행운</div>
-        <div class="lucky-grid">
-          <div class="lucky-item"><div class="k">행운의 색</div><div class="v">${f.lucky.color}</div></div>
-          <div class="lucky-item"><div class="k">행운의 숫자</div><div class="v">${f.lucky.number}</div></div>
-          <div class="lucky-item"><div class="k">행운의 방향</div><div class="v">${f.lucky.direction}</div></div>
-          <div class="lucky-item"><div class="k">행운의 아이템</div><div class="v">${f.lucky.item}</div></div>
-          <div class="lucky-item" style="grid-column: span 2;"><div class="k">행운의 음식</div><div class="v">${f.lucky.food}</div></div>
+          <button class="btn-gold" id="btn-receipt">${Art.icon('share')} 영수증 이미지로 저장하기</button>
         </div>
-        <p class="muted" style="margin-top:10px;">💡 당신의 사주에 부족한 <b>${f.lucky.elem}(${SajuData.ELEMENT_DESC[f.lucky.elem].emoji})</b> 기운을 보충하는 아이템이에요.</p>
-      </div>
 
-      <div id="weekly-section"></div>
-
-      <div class="card">
-        <div class="card-title">🧾 오늘의 영수증<span class="spacer"></span><span class="muted">무료</span></div>
-        <p class="muted" style="margin-bottom:10px;">오늘의 운세를 편의점 영수증으로 뽑아 드려요. 저장하거나 친구에게 공유해 보세요.</p>
-        <button class="btn-gold" id="btn-receipt">🧾 영수증 뽑기</button>
-      </div>
-
-      <div class="card" id="attend-card">
-        <div class="card-title">🔖 출석 도장<span class="spacer"></span><span class="muted">매일 +${Store.REWARDS.attendance}냥</span></div>
-        <button class="btn-gold" id="btn-attend">${Store.canAttend(todayKey()) ? '오늘 도장 찍고 엽전 받기 🪙' : '오늘 도장 완료! 내일 또 오세요 ✅'}</button>
+        <div class="home-side">
+          <div class="card" id="attend-card"></div>
+          <div id="weekly-section"></div>
+          <div class="card work-card">
+            <div class="work-goods">${Art.goods('milk')}${Art.goods('snack')}${Art.goods('can')}</div>
+            <div><div class="card-title">진열 알바 구해요</div>
+            <p class="muted">넘어진 상품을 세워 주시면 엽전 ${Store.REWARDS.work}냥을 드려요. 하루 세 번까지예요.</p></div>
+            <button class="btn-ghost" data-work>알바하기</button>
+          </div>
+        </div>
       </div>
     `;
 
     $('#btn-receipt').addEventListener('click', () => openReceipt(f));
-
-    $('#btn-attend').addEventListener('click', () => {
-      if (Store.attend(todayKey())) {
-        toast('🪙 도장 찍었어요! 엽전 +' + Store.REWARDS.attendance + '냥');
-        renderCoins();
-        $('#btn-attend').textContent = '오늘 도장 완료! 내일 또 오세요 ✅';
-      } else {
-        toast('오늘 도장은 이미 찍으셨어요 😊');
-      }
-    });
-
+    renderAttend();
     renderWeekly();
+  }
+
+  /* ---------- 출석 도장 카드 ---------- */
+  function renderAttend(justStamped) {
+    const box = $('#attend-card');
+    const done = !Store.canAttend(todayKey());
+    const total = Store.stampCount();
+    // 막 열 개를 채운 날은 꽉 찬 카드를 보여 준다
+    const filled = done && total && total % Store.STAMPS === 0 ? Store.STAMPS : total % Store.STAMPS;
+    box.innerHTML = `
+      <div class="card-title">출석 도장<span class="spacer"></span><span class="muted">하루 ${Store.REWARDS.attendance}냥</span></div>
+      <div class="stamps">${Array.from({ length: Store.STAMPS }, (_, i) =>
+        `<span class="${i < filled ? 'on' : ''}${justStamped && i === filled - 1 ? ' new' : ''}">${i < filled ? Art.icon('match') : i === Store.STAMPS - 1 ? '+' + Store.REWARDS.stampCard : i + 1}</span>`).join('')}</div>
+      <button class="btn-gold" ${done ? 'disabled' : ''}>${done ? '오늘 도장은 찍었어요' : '도장 찍고 엽전 받기'}</button>`;
+    box.querySelector('button').addEventListener('click', stamp);
+  }
+
+  function stamp() {
+    if (!Store.attend(todayKey())) return;
+    const full = Store.stampCount() % Store.STAMPS === 0;
+    toast(full ? `도장 열 개를 채웠어요. 엽전 ${Store.REWARDS.attendance + Store.REWARDS.stampCard}냥` : `엽전 ${Store.REWARDS.attendance}냥을 받았어요`);
+    renderCoins(true);
+    renderAttend(true);
+    renderShop();
   }
 
   /* ---------- 영수증 공유 카드 ---------- */
@@ -300,7 +315,7 @@
       seed: todayKey() + '-' + profileSig(profile),
     });
 
-    showReceiptModal(canvas, Receipt.fileName({ fortune }), '🧾 오늘의 영수증');
+    showReceiptModal(canvas, Receipt.fileName({ fortune }), '오늘의 영수증');
   }
 
   /* 궁합 영수증 — 공유가 목적이라 결제 없이 누구나 뽑을 수 있습니다.
@@ -314,30 +329,29 @@
       date: new Date(),
       seed: profileSig(profile) + '::' + partnerSig(partner),
     });
-    showReceiptModal(canvas, Receipt.fileName({ type: 'match', date: new Date() }), '💞 궁합 영수증');
+    showReceiptModal(canvas, Receipt.fileName({ type: 'match', date: new Date() }), '궁합 영수증');
   }
 
   function showReceiptModal(canvas, name, title) {
-    const modal = $('#modal');
     $('#modal-content').innerHTML = `
       <div class="modal-title">${title}</div>
       <div class="receipt-wrap" id="receipt-wrap"></div>
       <div class="modal-actions" style="margin-top:14px;">
-        <button class="btn-gold" id="btn-receipt-share">${Receipt.canShareFiles() ? '📤 공유하기' : '💾 이미지 저장'}</button>
+        ${Receipt.canShareFiles() ? '<button class="btn-gold" id="btn-receipt-share">공유하기</button>' : ''}
+        <button class="${Receipt.canShareFiles() ? 'btn-ghost' : 'btn-gold'}" id="btn-receipt-save">저장하기</button>
         <button class="btn-ghost" id="btn-receipt-close">닫기</button>
       </div>`;
     canvas.style.width = '100%';
     canvas.style.display = 'block';
     $('#receipt-wrap').appendChild(canvas);
-    modal.classList.remove('hidden');
-    modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+    openModal();
 
-    $('#btn-receipt-share').addEventListener('click', () => {
-      Receipt.share(canvas, name).then(r => {
-        if (r === 'downloaded') toast('💾 영수증을 저장했어요');
-        else if (r === 'shared') toast('📤 공유했어요!');
-      }).catch(() => toast('저장에 실패했어요 🥲'));
-    });
+    const run = (job) => job(canvas, name).then(r => {
+      if (r === 'downloaded') toast('영수증을 저장했어요');
+      else if (r === 'shared') toast('영수증을 공유했어요');
+    }).catch(() => toast('저장하지 못했어요. 잠시 뒤 다시 눌러 주세요'));
+    if (Receipt.canShareFiles()) $('#btn-receipt-share').addEventListener('click', () => run(Receipt.share));
+    $('#btn-receipt-save').addEventListener('click', () => run(Receipt.download));
     $('#btn-receipt-close').addEventListener('click', closeModal);
   }
 
@@ -349,44 +363,29 @@
 
     if (!unlocked) {
       wrap.innerHTML = `
-        <div class="card lock-card">
-          <div class="lock-blur">
-            <div class="card-title">🗓️ 주간 운세</div>
-            ${[0, 1, 2, 3].map(i => `
-              <div class="week-row">
-                <div class="week-day">${i + 11}일 (수)<small>갑자일</small></div>
-                <div class="week-head">동료와 친구의 기운이 들어오는 날</div>
-                <div class="week-score">8${i}</div>
-              </div>`).join('')}
+        <div class="card product">
+          <div class="product-pic">${Art.goods('milk')}</div>
+          <div class="product-info">
+            <h3>이번 주 운세</h3>
+            <ul><li>7일 동안의 점수와 한 줄 풀이</li><li>가장 좋은 날과 조심할 날</li><li>한 번 사면 이번 주 내내</li></ul>
           </div>
-          <div class="lock-overlay">
-            <div class="lock-ico">🔒</div>
-            <div class="lock-msg">7일간의 흐름을 미리 보세요</div>
-            <div class="lock-sub">가장 좋은 날 · 조심할 날 · 주간 총평 포함</div>
-            <button class="btn-gold btn-sm" id="btn-unlock-weekly">🪙 ${Store.PRICES.weekly}냥으로 열어보기</button>
-            <button class="btn-ghost btn-sm" id="btn-weekly-ad">광고 보고 엽전 모으기 (+${Store.REWARDS.ad}냥)</button>
-          </div>
+          <button class="btn-gold" id="btn-unlock-weekly">${Art.coin()} ${Store.PRICES.weekly}냥으로 사기</button>
         </div>`;
       $('#btn-unlock-weekly').addEventListener('click', () => {
         if (Store.unlockWeekly(wk)) {
-          toast('✨ 이번 주 운세가 열렸어요!');
-          renderCoins();
+          renderCoins(true);
           renderWeekly();
         } else {
-          confirmModal('엽전이 부족해요 🥲', `주간 운세는 ${Store.PRICES.weekly}냥이 필요해요.<br/>광고를 보시거나 출석 도장을 찍으면 엽전을 드려요.`, [
-            { label: '광고 보고 +' + Store.REWARDS.ad + '냥', gold: true, fn: watchAd },
-            { label: '계산대 가기', fn: () => switchTab('shop') },
-          ]);
+          needCoins(`주간 운세는 ${Store.PRICES.weekly}냥이 필요해요.`);
         }
       });
-      $('#btn-weekly-ad').addEventListener('click', watchAd);
       return;
     }
 
     const w = Fortune.weeklyFortune(saju, new Date());
     wrap.innerHTML = `
       <div class="card">
-        <div class="card-title">🗓️ 주간 운세<span class="spacer"></span><span class="muted">평균 ${w.avg}점</span></div>
+        <div class="card-title">주간 운세<span class="spacer"></span><span class="muted">평균 ${w.avg}점</span></div>
         <p class="fortune-text" style="margin-bottom:12px;">${w.summary}</p>
         ${w.days.map(d => {
           const dt = d.date;
@@ -394,11 +393,11 @@
           return `
           <div class="week-row">
             <div class="week-day">${dt.getMonth() + 1}/${dt.getDate()} (${'일월화수목금토'[dt.getDay()]})<small>${d.day.name}일</small></div>
-            <div class="week-head">${d.headline}${isBest ? '<span class="badge best">BEST</span>' : ''}${isWorst ? '<span class="badge worst">주의</span>' : ''}</div>
+            <div class="week-head">${d.headline}${isBest ? '<span class="badge best">가장 좋은 날</span>' : ''}${isWorst ? '<span class="badge worst">조심할 날</span>' : ''}</div>
             <div class="week-score">${d.scores.total}</div>
           </div>`;
         }).join('')}
-        <p class="muted" style="margin-top:10px;">💡 BEST인 날에 중요한 약속·결정을 배치해 보세요.</p>
+        <p class="muted" style="margin-top:10px;">가장 좋은 날에 중요한 약속·결정을 배치해 보세요.</p>
       </div>`;
   }
 
@@ -431,13 +430,13 @@
 
     $('#tab-saju').innerHTML = `
       <div class="section-head">
-        <h2>📜 ${esc(profile.name)}님의 사주팔자</h2>
+        <h2>${esc(profile.name)}님의 사주팔자</h2>
         <p>${birthStr} · ${saju.sajuYear}년생 ${saju.zodiac}띠</p>
       </div>
 
       <div class="card">
         <div class="card-title">${term('사주팔자', '四柱 나의 네 기둥')}</div>
-        <div class="term-hint">💡 점선이 그어진 낱말을 누르면 뜻풀이가 나와요</div>
+        <div class="term-hint">점선이 그어진 낱말을 누르면 뜻풀이가 나와요</div>
         <div class="pillars">
           ${pillarCol('시주', saju.hour, g.hour)}
           ${pillarCol('일주', saju.day, g.day)}
@@ -449,7 +448,7 @@
 
       <div class="card">
         <div class="dm-hero">
-          <div class="dm-symbol">${symEmoji(dm)}</div>
+          <div class="dm-symbol">${Art.nature(saju.dayMasterName)}</div>
           <div class="dm-name">${saju.dayMasterName}${saju.dayMasterElem} 일간 — ${symName(dm)}</div>
           <div class="dm-title">"${dm.title}"</div>
           <div class="dm-core">${dm.core}</div>
@@ -461,15 +460,15 @@
       </div>
 
       <div class="card">
-        <div class="card-title">🌈 ${term('오행')} 밸런스</div>
+        <div class="card-title">${term('오행')} 밸런스</div>
         ${Saju.ELEMENTS.map(e => `
           <div class="elem-bar-row">
-            <div class="elem-name">${SajuData.ELEMENT_DESC[e].emoji} ${e}(${{ 목: '木', 화: '火', 토: '土', 금: '金', 수: '水' }[e]})</div>
+            <div class="elem-name">${Art.element(e)}${e}(${HANJA[e]})</div>
             <div class="elem-track"><div class="elem-fill" style="width:${(saju.elemCount[e] / maxCnt) * 100}%;background:${Saju.ELEM_COLOR[e]}"></div></div>
             <div class="elem-cnt">${saju.elemCount[e]}</div>
           </div>`).join('')}
         <div class="divider"></div>
-        <p class="fortune-text">가장 강한 기운은 <b>${saju.dominant}(${SajuData.ELEMENT_DESC[saju.dominant].emoji})</b> — ${SajuData.ELEMENT_DESC[saju.dominant].keyword}.</p>
+        <p class="fortune-text">가장 강한 기운은 <b>${saju.dominant}(${HANJA[saju.dominant]})</b> — ${SajuData.ELEMENT_DESC[saju.dominant].keyword}.</p>
         <p class="muted" style="margin-top:6px;">${SajuData.ELEMENT_DESC[saju.lacking].lack}</p>
       </div>
 
@@ -481,22 +480,22 @@
       <div id="deep-section"></div>
 
       ${saju.boundaryUncertain ? `
-      <div class="card" style="border-color:var(--gold);">
-        <div class="card-title">⚠️ 확인이 필요해요</div>
+      <div class="card" >
+        <div class="card-title">확인이 필요해요</div>
         <p class="fortune-text">태어나신 날이 ${term('절기')}가 바뀌는 바로 그날입니다. 절기는 <b>시각</b>까지 따지기 때문에, 태어난 시간에 따라 ${term('년주')} 또는 ${term('월주')}가 달라질 수 있어요.</p>
-        <p class="muted" style="margin-top:8px;">현재는 정오(12시)에 태어난 것으로 계산했습니다. 정확한 시간을 아신다면 ⚙️에서 입력해 주세요.</p>
+        <p class="muted" style="margin-top:8px;">현재는 정오(12시)에 태어난 것으로 계산했습니다. 정확한 시간을 아신다면 에서 입력해 주세요.</p>
       </div>` : ''}
 
       <div class="card">
-        <div class="card-title">📖 이 앱은 이렇게 계산합니다</div>
+        <div class="card-title">이 앱은 이렇게 계산합니다</div>
         <div class="info-line"><span class="ik">${term('절기')}</span><span>태양의 위치(황경)를 직접 계산해 절기 <b>시각까지</b> 구합니다. 근사식을 쓰지 않아 입춘 등 경계일 출생도 정확합니다.</span></div>
         <div class="info-line"><span class="ik">${term('태양시')}</span><span>${profile.solarCorrection === false ? '보정하지 않음 (해외 출생)' : `시계 시각에서 <b>${saju.solarShiftMin}분</b>을 빼서 계산했습니다.`}</span></div>
-        ${profile.solarCorrection !== false && saju.solarShiftMin !== 30 ? `<p class="muted" style="margin-top:6px;">💡 ${profile.year}년 당시 한국의 표준시가 지금과 달랐습니다${saju.solarShiftMin === 90 ? ' (서머타임 시행 중)' : saju.solarShiftMin === 0 ? ' (동경 127.5도 기준)' : ''}. 그래서 보정값이 요즘(30분)과 다릅니다.</p>` : ''}
-        <div class="info-line"><span class="ik">한계</span><span>음력 생일 입력은 아직 지원하지 않습니다(양력만). 해석은 재미와 자기 이해를 위한 참고 자료예요.</span></div>
+        ${profile.solarCorrection !== false && saju.solarShiftMin !== 30 ? `<p class="muted" style="margin-top:6px;">${profile.year}년 당시 한국의 표준시가 지금과 달랐습니다${saju.solarShiftMin === 90 ? ' (서머타임 시행 중)' : saju.solarShiftMin === 0 ? ' (동경 127.5도 기준)' : ''}. 그래서 보정값이 요즘(30분)과 다릅니다.</p>` : ''}
+        <div class="info-line"><span class="ik">한계</span><span>1930년 이후 출생만 계산합니다. 절기가 바뀌는 시각에서 10분 안쪽에 태어났다면 결과가 달라질 수 있어요. 해석은 재미로 보는 참고 자료예요.</span></div>
       </div>
 
       <div class="card">
-        <div class="card-title">📚 용어 사전</div>
+        <div class="card-title">용어 사전</div>
         <p class="muted" style="margin-bottom:10px;">어려운 말이 나오면 언제든 여기서 찾아보세요.</p>
         <div class="glossary-grid">
           ${Object.keys(SajuData.GLOSSARY).map(w => `<button class="term-chip" data-term="${w}">${w}</button>`).join('')}
@@ -515,29 +514,29 @@
     if (!saju.luck) {
       return `
         <div class="card">
-          <div class="card-title">🌊 ${term('대운')} (10년 주기 운의 흐름)</div>
+          <div class="card-title">${term('대운')} (10년 주기 운의 흐름)</div>
           <p class="fortune-text">대운은 <b>태어난 해의 음양과 성별</b>이 맞물려 방향이 정해집니다.
           (양남음녀는 순행, 음남양녀는 역행) 성별을 선택하지 않으셔서 계산할 수 없어요.</p>
-          <button class="btn-ghost btn-sm" id="btn-set-gender" style="margin-top:10px;">⚙️ 성별 선택하고 대운 보기</button>
+          <button class="btn-ghost btn-sm" id="btn-set-gender" style="margin-top:10px;">성별 선택하고 대운 보기</button>
         </div>`;
     }
     const L = saju.luck;
     const age = ageOf(profile);
     return `
       <div class="card">
-        <div class="card-title">🌊 ${term('대운')} (10년 주기 운의 흐름)<span class="spacer"></span><span class="muted">${term(L.direction)} · ${term('대운수')} ${L.startAge}</span></div>
+        <div class="card-title">${term('대운')} (10년 주기 운의 흐름)<span class="spacer"></span><span class="muted">${term(L.direction)} · ${term('대운수')} ${L.startAge}</span></div>
         <p class="fortune-text" style="margin-bottom:12px;">${SajuData.LUCK_INTRO[L.direction]}</p>
         ${L.list.map(d => {
           const now = age >= d.from && age <= d.to;
           const god = Saju.tenGod(saju.dayMaster, d.stem);
           return `
-          <div class="week-row" ${now ? 'style="background:rgba(139,111,240,0.12);border-radius:10px;padding-left:8px;padding-right:8px;"' : ''}>
-            <div class="week-day">${d.from}~${d.to}세${now ? '<small style="color:var(--gold)">지금 이 대운</small>' : ''}</div>
+          <div class="week-row${now ? ' now' : ''}">
+            <div class="week-day">${d.from}~${d.to}세${now ? '<small>지금</small>' : ''}</div>
             <div class="week-head"><b style="color:var(--text)">${d.hanja} ${d.name}</b> · ${term(god)}</div>
-            <div class="week-score" style="font-size:12px;">${d.stemElem}${d.branchElem}</div>
+            <div class="week-score">${d.stemElem}${d.branchElem}</div>
           </div>`;
         }).join('')}
-        <p class="muted" style="margin-top:10px;">💡 대운은 10년마다 인생의 배경 음악이 바뀌는 것과 같아요. 지금 대운의 십신이 요즘 나에게 강하게 작동하는 에너지입니다.</p>
+        <p class="muted" style="margin-top:10px;">대운은 10년마다 인생의 배경 음악이 바뀌는 것과 같아요. 지금 대운의 십신이 요즘 나에게 강하게 작동하는 에너지입니다.</p>
       </div>`;
   }
 
@@ -557,24 +556,24 @@
 
     return `
       <div class="card">
-        <div class="card-title">🌱 ${term('12운성')} — 기둥마다 달라지는 나의 기세</div>
+        <div class="card-title">${term('12운성')} — 기둥마다 달라지는 나의 기세</div>
         <div class="pillars">
           ${cols.map(c => c.stage ? `
             <div class="pillar ${c.label === '일주' ? 'pillar-hl' : ''}">
               <div class="p-label">${c.label}</div>
-              <div class="stage-emoji">${D[c.stage].emoji}</div>
+              ${Art.stageRing(c.stage)}
               <div class="stage-name">${c.stage}</div>
               <div class="p-han">${D[c.stage].hanja}</div>
             </div>` : `
             <div class="pillar">
               <div class="p-label">${c.label}</div>
-              <div class="stage-emoji" style="opacity:.3">❔</div>
+              <div class="stage-none">?</div>
               <div class="p-han muted">시간 모름</div>
             </div>`).join('')}
         </div>
         <div class="divider"></div>
         <p class="fortune-text"><b>나 자신(일주)은 ${term(L.day, L.day + '(' + mine.hanja + ')')}</b> — ${mine.short}. ${mine.desc}</p>
-        <p class="muted" style="margin-top:8px;">💡 ${monthStrong
+        <p class="muted" style="margin-top:8px;">${monthStrong
           ? `월주가 <b>${L.month}</b>이라 사회 활동에서 기운이 강하게 드러납니다. 밖에서 인정받는 힘이 있어요.`
           : `월주가 <b>${L.month}</b>이라 밖으로 뻗기보다 안을 다지는 흐름입니다. 조급해하지 않아도 됩니다.`}</p>
       </div>`;
@@ -587,12 +586,12 @@
     const hit = saju.voidPillars;
     return `
       <div class="card">
-        <div class="card-title">🕳️ ${term('공망')}<span class="spacer"></span><span class="muted">${names}</span></div>
+        <div class="card-title">${term('공망')}<span class="spacer"></span><span class="muted">${names}</span></div>
         <p class="muted" style="margin-bottom:10px;">${V.intro}</p>
         ${hit.length
-          ? hit.map(p => `<div class="rel-comment" style="margin-bottom:8px;">✨ ${V.byPillar[p]}</div>`).join('')
+          ? hit.map(p => `<div class="rel-comment" style="margin-bottom:8px;">${V.byPillar[p]}</div>`).join('')
           : `<p class="fortune-text">${V.none}</p>`}
-        <div class="tarot-advice" style="margin-top:10px;">💡 ${V.tip}</div>
+        <div class="tarot-advice" style="margin-top:10px;">${V.tip}</div>
       </div>`;
   }
 
@@ -601,14 +600,14 @@
     if (!saju.sinsal.length) return '';
     return `
       <div class="card">
-        <div class="card-title">✨ 내 사주의 ${term('신살', '신살(神煞)')}</div>
+        <div class="card-title">내 사주의 ${term('신살', '신살(神煞)')}</div>
         ${saju.sinsal.map(n => {
           const s = SajuData.SINSAL_DESC[n];
           return `
           <div style="margin-bottom:14px;">
-            <div style="font-weight:800;font-size:15px;">${s.emoji} ${s.title}</div>
+            <div style="font-weight:800;">${s.title}</div>
             <p class="fortune-text" style="margin-top:4px;">${s.desc}</p>
-            <div class="tarot-advice" style="margin-top:8px;">💡 ${s.tip}</div>
+            <div class="tarot-advice" style="margin-top:8px;">${s.tip}</div>
           </div>`;
         }).join('')}
       </div>`;
@@ -622,29 +621,20 @@
 
     if (!unlocked) {
       wrap.innerHTML = `
-        <div class="card lock-card">
-          <div class="lock-blur">
-            <div class="card-title">🔮 심층 사주 리포트</div>
-            <p class="fortune-text">당신의 사주에 흐르는 십신의 별들은 각각 재물, 명예, 지혜의 방향을 가리키고 있습니다. 월주에 자리한 별은 사회 활동과 직업의 무대를…</p>
-            <p class="fortune-text">연애에서는 일지의 기운이 배우자의 자리로…</p>
+        <div class="card product">
+          <div class="product-pic">${Art.goods('ramen')}</div>
+          <div class="product-info">
+            <h3>심층 사주 리포트</h3>
+            <ul><li>내 사주에 든 십신 풀이</li><li>직업과 적성, 연애와 인연</li><li>올해의 운과 지금의 대운</li></ul>
           </div>
-          <div class="lock-overlay">
-            <div class="lock-ico">🔮</div>
-            <div class="lock-msg">나의 십신 · 직업 · 연애 심층 풀이</div>
-            <div class="lock-sub">한 번 열면 계속 볼 수 있어요 (프로필 기준)</div>
-            <button class="btn-gold btn-sm" id="btn-unlock-deep">🪙 ${Store.PRICES.deepReport}냥으로 열어보기</button>
-          </div>
+          <button class="btn-gold" id="btn-unlock-deep">${Art.coin()} ${Store.PRICES.deepReport}냥으로 사기</button>
         </div>`;
       $('#btn-unlock-deep').addEventListener('click', () => {
         if (Store.unlockDeep(sig)) {
-          toast('🔮 심층 리포트가 열렸어요!');
-          renderCoins();
+          renderCoins(true);
           renderDeepReport();
         } else {
-          confirmModal('엽전이 부족해요 🥲', `심층 리포트는 ${Store.PRICES.deepReport}냥이 필요해요.<br/>광고 시청과 출석 도장으로 엽전을 모아 보세요.`, [
-            { label: '광고 보고 +' + Store.REWARDS.ad + '냥', gold: true, fn: watchAd },
-            { label: '계산대 가기', fn: () => switchTab('shop') },
-          ]);
+          needCoins(`심층 리포트는 ${Store.PRICES.deepReport}냥이 필요해요.`);
         }
       });
       return;
@@ -666,7 +656,7 @@
 
     wrap.innerHTML = `
       <div class="card">
-        <div class="card-title">🔮 심층 사주 리포트</div>
+        <div class="card-title">심층 사주 리포트</div>
 
         <p class="fortune-text" style="margin-bottom:12px;">내 사주에 들어와 있는 <b>${term('십신', '십신(十神)의 별')}</b>들입니다. 각 별은 인생에서 강하게 작동하는 에너지의 방향을 보여 줍니다.</p>
         ${godList.map(([pos, name]) => {
@@ -675,21 +665,21 @@
         }).join('')}
 
         <div class="divider"></div>
-        <div class="card-title">💼 직업·적성 풀이</div>
+        <div class="card-title">직업·적성 풀이</div>
         <p class="fortune-text">${dm.job}에서 재능이 빛나는 사주입니다. ${SajuData.ELEMENT_DESC[saju.dominant].desc}</p>
 
         <div class="divider"></div>
-        <div class="card-title">💕 연애·인연 풀이</div>
+        <div class="card-title">연애·인연 풀이</div>
         <p class="fortune-text">${dm.love}</p>
         <p class="muted" style="margin-top:6px;">일지(배우자궁)에 <b>${g.day.branch}</b>의 기운이 자리해, ${SajuData.TEN_GOD_DESC[g.day.branch] ? SajuData.TEN_GOD_DESC[g.day.branch].short + '의 인연이 배우자 자리에서 작동합니다.' : '인연의 기운이 흐릅니다.'}</p>
         ${renderSpouseBlock()}
 
         <div class="divider"></div>
-        <div class="card-title">📆 ${new Date().getFullYear()}년 ${term('세운')} · 지금의 ${term('대운')}</div>
+        <div class="card-title">${new Date().getFullYear()}년 ${term('세운')} · 지금의 ${term('대운')}</div>
         ${renderYearlyBlock()}
 
         <div class="divider"></div>
-        <div class="card-title">🧭 점장님 한마디</div>
+        <div class="card-title">점장님 한마디</div>
         <p class="fortune-text">${dm.caution} ${SajuData.ELEMENT_DESC[saju.lacking].lack}</p>
       </div>`;
   }
@@ -697,7 +687,7 @@
   /* ---------- 배우자성 블록 (성별 기반) ---------- */
   function renderSpouseBlock() {
     const sp = saju.spouse;
-    if (!sp) return `<p class="muted" style="margin-top:6px;">⚙️ 성별을 선택하시면 배우자성(남자는 재성, 여자는 관성) 해석을 함께 보여드려요.</p>`;
+    if (!sp) return `<p class="muted" style="margin-top:6px;">성별을 선택하시면 배우자성(남자는 재성, 여자는 관성) 해석을 함께 보여드려요.</p>`;
     const D = SajuData.SPOUSE_DESC[saju.gender];
     const body = sp.count >= 3 ? D.many : sp.count === 0 ? D.none : D.one;
     return `
@@ -733,7 +723,7 @@
     return `
       <p class="fortune-text">${y}년은 <b>${hanja} ${name}년</b>, 당신의 일간에게는 <b>${god}</b>의 해입니다.
       ${gd ? gd.short + ' — ' + gd.desc : ''}</p>
-      ${relTxt ? `<div class="rel-comment" style="margin-top:10px;">✨ ${relTxt}</div>` : ''}
+      ${relTxt ? `<div class="rel-comment" style="margin-top:10px;">${relTxt}</div>` : ''}
       ${cur}`;
   }
 
@@ -744,73 +734,81 @@
 
     wrap.innerHTML = `
       <div class="section-head">
-        <h2>🎴 오늘의 타로</h2>
-        <p>하루 1장은 무료! 추가 뽑기는 🪙 ${Store.PRICES.tarotExtra}냥이에요.</p>
+        <h2>오늘의 타로</h2>
+        <p>하루 한 장은 무료, 더 뽑으면 한 장에 ${Store.PRICES.tarotExtra}냥이에요.</p>
       </div>
-      <div class="card">
-        <div class="tarot-stage" id="tarot-stage"></div>
-      </div>
-      <div class="notice-box">🃏 매일 자정이 지나면 새 카드가 입고돼요. 하루 한 장은 무료로 뽑으실 수 있습니다. 카드는 나의 생년월일과 날짜의 기운으로 정해집니다.</div>
+      <div class="tarot-stage" id="tarot-stage"></div>
     `;
 
     const stage = $('#tarot-stage');
-    if (draws === 0) {
-      renderTarotBack(stage, '카드를 눌러 오늘의 타로를 뽑아 보세요', () => drawTarot(false));
-    } else {
-      // 오늘 마지막으로 뽑은 카드 다시 보여주기
-      showTarotResult(stage, drawTarotCard(draws), draws);
-    }
+    if (draws === 0) renderSpread(stage, false);
+    else showTarotResult(stage, drawTarotCard(draws), draws);
   }
 
+  // n번째 카드. 오늘 이미 나온 카드는 다시 나오지 않는다
   function drawTarotCard(n) {
-    return Tarot.drawCard('tarot-' + todayKey() + '-' + profileSig(profile) + '-' + n);
-  }
-
-  function renderTarotBack(stage, msg, onClick) {
-    stage.innerHTML = `
-      <div class="tarot-card-face tarot-back" id="tarot-back">
-        <div class="tarot-emoji">🌟</div>
-        <div class="tarot-en">TAROT</div>
-      </div>
-      <p class="muted">${msg}</p>`;
-    $('#tarot-back').addEventListener('click', onClick);
-  }
-
-  function drawTarot(paid) {
-    if (paid) {
-      if (!Store.payTarotExtra()) {
-        confirmModal('엽전이 부족해요 🥲', `추가 뽑기는 ${Store.PRICES.tarotExtra}냥이 필요해요.`, [
-          { label: '광고 보고 +' + Store.REWARDS.ad + '냥', gold: true, fn: watchAd },
-          { label: '계산대 가기', fn: () => switchTab('shop') },
-        ]);
-        return;
-      }
-      renderCoins();
+    const seed = 'tarot-' + todayKey() + '-' + profileSig(profile) + '-';
+    const seen = new Set();
+    let result = null;
+    for (let i = 1; i <= n; i++) {
+      let salt = 0;
+      do { result = Tarot.drawCard(seed + i + (salt ? '/' + salt : '')); salt++; }
+      while (seen.has(result.card.id) && seen.size < Tarot.CARDS.length);
+      seen.add(result.card.id);
     }
-    const n = Store.recordTarotDraw(todayKey());
-    const result = drawTarotCard(n);
-    showTarotResult($('#tarot-stage'), result, n);
+    return result;
   }
 
-  function showTarotResult(stage, result, drawCount) {
-    const { card, reversed } = result;
-    currentTarot = result;
+  /* 부채꼴로 펼친 카드 가운데 한 장을 고른다 */
+  function renderSpread(stage, paid) {
+    const N = 9;
     stage.innerHTML = `
-      <div class="tarot-card-face" style="${reversed ? 'transform:rotate(180deg);' : ''}">
-        <div class="tarot-emoji">${card.emoji}</div>
-        <div class="tarot-name" style="${reversed ? 'transform:rotate(180deg);display:inline-block;' : ''}">${card.name}</div>
-        <div class="tarot-en" style="${reversed ? 'transform:rotate(180deg);display:inline-block;' : ''}">${card.en}</div>
-      </div>
-      ${reversed ? '<div class="tarot-rev-tag">⟲ 역방향으로 나왔어요</div>' : ''}
-      <div class="tarot-keywords">${card.keywords.map(k => `<span class="kw">#${k}</span>`).join('')}</div>
-      <p class="tarot-meaning">${reversed ? card.reversed : card.upright}</p>
-      <div class="tarot-advice">💡 오늘의 조언 — ${card.advice}</div>
-      <div style="margin-top:16px;">
-        <button class="btn-gold" id="btn-tarot-extra">🪙 ${Store.PRICES.tarotExtra}냥으로 한 장 더 뽑기</button>
-      </div>
-      <p class="muted" style="margin-top:8px;">오늘 ${drawCount}번째 카드</p>
-    `;
-    $('#btn-tarot-extra').addEventListener('click', () => drawTarot(true));
+      <div class="spread">${Array.from({ length: N }, (_, i) =>
+        `<button class="t-card" style="--i:${i - (N - 1) / 2};--n:${i}" aria-label="${i + 1}번째 카드">${Art.tarotBack()}</button>`).join('')}</div>
+      <p class="spread-msg">마음이 가는 카드를 한 장 고르세요</p>
+      ${paid ? '<button class="btn-ghost" id="btn-spread-back">그만 뽑기</button>' : ''}`;
+    if (paid) $('#btn-spread-back').addEventListener('click', renderTarot);
+    stage.querySelectorAll('.t-card').forEach(btn => btn.addEventListener('click', () => {
+      if (stage.dataset.busy) return;
+      if (paid && !Store.payTarotExtra()) return needCoins(`한 장 더 뽑으려면 ${Store.PRICES.tarotExtra}냥이 필요해요.`);
+      if (paid) renderCoins(true);
+      const n = Store.recordTarotDraw(todayKey());
+      stage.dataset.busy = '1';
+      btn.classList.add('picked');
+      stage.querySelector('.spread').classList.add('gone');
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      setTimeout(() => {
+        delete stage.dataset.busy;
+        showTarotResult(stage, drawTarotCard(n), n, true);
+      }, still ? 0 : 650);
+    }));
+  }
+
+  function showTarotResult(stage, result, drawCount, fresh) {
+    const { card, reversed } = result;
+    stage.innerHTML = `
+      <div class="tarot-result">
+        <div class="flip ${fresh ? 'fresh' : ''}">
+          <div class="flip-in">
+            <div class="flip-back">${Art.tarotBack()}</div>
+            <div class="flip-front">
+              <div class="t-face ${reversed ? 'rev' : ''}"><span>${Art.ROMAN[card.id]}</span>${Art.tarot(card.id)}<b>${card.name}</b></div>
+            </div>
+          </div>
+        </div>
+        <div class="tarot-text">
+          <h3>${card.name}${reversed ? ' <small>거꾸로 나왔어요</small>' : ''}</h3>
+          <div class="tarot-keywords">${card.keywords.map(k => `<span>${k}</span>`).join('')}</div>
+          <p>${reversed ? card.reversed : card.upright}</p>
+          <p class="tip"><b>오늘의 조언</b>${card.advice}</p>
+          <p class="muted">오늘 ${drawCount}번째 카드예요. 자정이 지나면 무료 카드가 새로 들어와요.</p>
+          <button class="btn-gold" id="btn-tarot-extra" ${drawCount >= Tarot.CARDS.length ? 'disabled' : ''}>${Art.coin()} ${Store.PRICES.tarotExtra}냥 내고 한 장 더</button>
+        </div>
+      </div>`;
+    $('#btn-tarot-extra').addEventListener('click', () => {
+      if ((Store.getCoins() || 0) < Store.PRICES.tarotExtra) needCoins(`한 장 더 뽑으려면 ${Store.PRICES.tarotExtra}냥이 필요해요.`);
+      else renderSpread(stage, true);
+    });
   }
 
   /* ==================== 궁합 ==================== */
@@ -829,7 +827,7 @@
 
     $('#tab-match').innerHTML = `
       <div class="section-head">
-        <h2>💞 궁합 보기</h2>
+        <h2>궁합 보기</h2>
         <p>상대방의 생년월일을 넣으면 두 사주를 견주어 봐 드려요.</p>
       </div>
 
@@ -839,7 +837,7 @@
           <span>이름 (또는 별명)</span>
           <input type="text" id="p-name" maxlength="12" placeholder="예: 그 사람" value="${partner ? esc(partner.name) : ''}" />
         </label>
-        <label class="field">
+        <div class="field" role="group">
           <span>생년월일</span>
           <div class="seg" id="p-caltype">
             <button type="button" data-v="solar" class="seg-btn ${partner && partner.calendar === 'lunar' ? '' : 'active'}">양력</button>
@@ -854,24 +852,24 @@
             <input type="checkbox" id="p-leap" /> 윤달이에요 <span id="p-leap-hint"></span>
           </label>
           <p class="cal-preview" id="p-preview"></p>
-        </label>
-        <label class="field">
+        </div>
+        <div class="field" role="group">
           <span>태어난 시간 <small>(모르면 넘어가도 돼요)</small></span>
           <div class="row2">
             <select id="p-hour">${[...Array(24)].map((_, i) => `<option value="${i}">${String(i).padStart(2, '0')}시</option>`).join('')}</select>
             <select id="p-minute">${[...Array(12)].map((_, i) => `<option value="${i * 5}">${String(i * 5).padStart(2, '0')}분</option>`).join('')}</select>
           </div>
           <label class="check-line"><input type="checkbox" id="p-hour-unknown" /> 태어난 시간을 몰라요</label>
-        </label>
-        <label class="field">
+        </div>
+        <div class="field" role="group">
           <span>성별</span>
           <div class="seg" id="p-gender">
             <button type="button" data-v="F" class="seg-btn active">여성</button>
             <button type="button" data-v="M" class="seg-btn">남성</button>
             <button type="button" data-v="X" class="seg-btn">선택 안 함</button>
           </div>
-        </label>
-        <button class="btn-primary" id="btn-match-go">💞 궁합 보기</button>
+        </div>
+        <button class="btn-primary" id="btn-match-go">궁합 보기</button>
       </div>
 
       <div id="match-result"></div>
@@ -891,6 +889,10 @@
       $('#p-hour').disabled = partner.hourUnknown;
       $('#p-minute').disabled = partner.hourUnknown;
       $$('#p-gender .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.v === partner.gender));
+    }
+    if (!partner) {
+      $('#p-year').value = 1995;
+      $('#p-hour').value = 12;
     }
     updatePartnerCalendar();
 
@@ -926,8 +928,9 @@
       leapLine.classList.add('hidden');
       $('#p-leap').checked = false;
       sel.innerHTML = '';
-      for (let d = 1; d <= 31; d++) sel.add(new Option(d + '일', d));
-      sel.value = Math.min(keep, 31);
+      const last = new Date(y, m, 0).getDate();
+      for (let d = 1; d <= last; d++) sel.add(new Option(d + '일', d));
+      sel.value = Math.min(keep, last);
       preview.textContent = '';
       return;
     }
@@ -945,7 +948,7 @@
     for (let d = 1; d <= days; d++) sel.add(new Option(d + '일', d));
     sel.value = Math.min(keep, days);
     const s = Lunar.lunarToSolar(y, m, isLeap, +sel.value);
-    preview.innerHTML = s ? `📅 양력으로는 <b>${s.year}년 ${s.month}월 ${s.day}일</b>이에요` : '';
+    preview.innerHTML = s ? `양력으로는 <b>${s.year}년 ${s.month}월 ${s.day}일</b>이에요` : '';
   }
 
   function runMatch() {
@@ -956,11 +959,11 @@
     let sy = inY, sm = inM, sd = inD;
     if (isLunar) {
       const s = Lunar.lunarToSolar(inY, inM, isLeap, inD);
-      if (!s) { toast(`음력 ${inY}년 ${isLeap ? '윤' : ''}${inM}월 ${inD}일은 없는 날짜예요 🙏`); return; }
+      if (!s) { toast(`음력 ${inY}년 ${isLeap ? '윤' : ''}${inM}월 ${inD}일은 없는 날짜예요 `); return; }
       sy = s.year; sm = s.month; sd = s.day;
     }
     const dt = new Date(sy, sm - 1, sd);
-    if (dt.getMonth() + 1 !== sm || dt.getDate() !== sd) { toast('존재하지 않는 날짜예요 🙏'); return; }
+    if (dt.getMonth() + 1 !== sm || dt.getDate() !== sd) { toast('존재하지 않는 날짜예요 '); return; }
 
     partner = {
       name: $('#p-name').value.trim() || '상대방',
@@ -983,19 +986,18 @@
     const r = Match.compat(saju, partnerSaju);
     const sig = partnerSig(partner);
     const unlocked = Store.isMatchUnlocked(sig);
-    const pdm = SajuData.DAY_MASTER[partnerSaju.dayMasterName];
 
     $('#match-result').innerHTML = `
       <div class="card">
         <div class="match-head">
           <div class="match-person">
-            <div class="mp-emoji">${symEmoji(SajuData.DAY_MASTER[saju.dayMasterName])}</div>
+            <div class="mp-emoji">${Art.nature(saju.dayMasterName)}</div>
             <div class="mp-name">${esc(profile.name)}</div>
             <div class="mp-sub">${saju.dayMasterName}${saju.dayMasterElem} · ${saju.zodiac}띠</div>
           </div>
-          <div class="match-heart">${r.verdictEmoji}</div>
+          <div class="match-heart">${Art.icon('match')}</div>
           <div class="match-person">
-            <div class="mp-emoji">${symEmoji(pdm)}</div>
+            <div class="mp-emoji">${Art.nature(partnerSaju.dayMasterName)}</div>
             <div class="mp-name">${esc(partner.name)}</div>
             <div class="mp-sub">${partnerSaju.dayMasterName}${partnerSaju.dayMasterElem} · ${partnerSaju.zodiac}띠</div>
           </div>
@@ -1006,47 +1008,41 @@
         </div>
         ${r.categories.map(c => `
           <div class="cat-row">
-            <div class="cat-name">${c.emoji} ${c.name}</div>
+            <div class="cat-name">${c.name}</div>
             <div class="cat-bar-wrap"><div class="cat-bar" style="width:${(c.score / c.max) * 100}%"></div></div>
             <div class="cat-score">${c.score}/${c.max}</div>
           </div>`).join('')}
         <div style="height:6px;"></div>
-        <button class="btn-gold" id="btn-match-receipt">🧾 궁합 영수증 뽑아서 공유하기</button>
+        <button class="btn-gold" id="btn-match-receipt">궁합 영수증 뽑아서 공유하기</button>
         <p class="muted" style="margin-top:8px;text-align:center;">상대에게 보내면 그 사람도 자기 궁합을 볼 수 있어요</p>
       </div>
 
       ${unlocked ? `
       <div class="card">
-        <div class="card-title">🔍 항목별 자세히 보기</div>
+        <div class="card-title">항목별 자세히 보기</div>
         ${r.categories.map(c => `
           <div style="margin-bottom:16px;">
-            <div style="font-weight:800;font-size:14.5px;">${c.emoji} ${c.name} <span class="muted">${c.score}/${c.max}점</span></div>
-            <div style="color:var(--gold);font-size:13px;font-weight:700;margin:3px 0 5px;">${c.label}</div>
+            <div style="font-weight:800;">${c.name} <span class="muted">${c.score}/${c.max}점</span></div>
+            <div style="color:var(--gold);font-weight:700;margin:3px 0 5px;">${c.label}</div>
             <p class="fortune-text">${c.desc}</p>
           </div>`).join('')}
         <div class="divider"></div>
-        <div class="card-title">🧭 두 분께 드리는 조언</div>
+        <div class="card-title">두 분께 드리는 조언</div>
         <p class="fortune-text">${r.advice}</p>
         <div class="tarot-advice" style="margin-top:10px;">
-          💡 일지 <b>${term(r.branchPair)}</b> · 일간 <b>${term(r.stemPair)}</b> · 띠 <b>${term(r.zodiacPair)}</b>
+          일지 <b>${term(r.branchPair)}</b> · 일간 <b>${term(r.stemPair)}</b> · 띠 <b>${term(r.zodiacPair)}</b>
         </div>
       </div>` : `
-      <div class="card lock-card">
-        <div class="lock-blur">
-          <div class="card-title">🔍 항목별 자세히 보기</div>
-          <p class="fortune-text">두 사람의 배우자궁이 삼합으로 묶여 있습니다. 궁합에서 가장 좋게 보는 조합 중 하나로, 말하지 않아도 통하는 구석이 있고…</p>
-          <p class="fortune-text">두 일간이 상생 관계라 한 사람이 다른 사람의 기운을…</p>
-        </div>
-        <div class="lock-overlay">
-          <div class="lock-ico">💞</div>
-          <div class="lock-msg">네 항목의 자세한 풀이와 조언</div>
-          <div class="lock-sub">한 번 열면 이 상대는 계속 볼 수 있어요</div>
-          <button class="btn-gold btn-sm" id="btn-unlock-match">🪙 ${Store.PRICES.match}냥으로 열어보기</button>
-          <button class="btn-ghost btn-sm" id="btn-match-ad">광고 보고 엽전 모으기 (+${Store.REWARDS.ad}냥)</button>
-        </div>
-      </div>`}
+        <div class="card product">
+          <div class="product-pic">${Art.goods('snack')}</div>
+          <div class="product-info">
+            <h3>항목별 궁합 풀이</h3>
+            <ul><li>네 항목이 왜 이 점수인지</li><li>두 분께 드리는 조언</li><li>한 번 사면 이 상대는 계속</li></ul>
+          </div>
+          <button class="btn-gold" id="btn-unlock-match">${Art.coin()} ${Store.PRICES.match}냥으로 사기</button>
+        </div>`}
 
-      <div class="notice-box">💡 궁합은 두 사람의 타고난 기질이 어떻게 만나는지를 보는 참고 자료예요. 점수가 낮다고 안 될 인연은 없고, 높다고 저절로 되는 인연도 없습니다.</div>
+      <div class="notice-box">궁합은 두 사람의 타고난 기질이 어떻게 만나는지를 보는 참고 자료예요. 점수가 낮다고 안 될 인연은 없고, 높다고 저절로 되는 인연도 없습니다.</div>
     `;
 
     $('#btn-match-receipt').addEventListener('click', () => openMatchReceipt(r, unlocked));
@@ -1054,17 +1050,12 @@
     if (!unlocked) {
       $('#btn-unlock-match').addEventListener('click', () => {
         if (Store.unlockMatch(sig)) {
-          toast('💞 궁합 풀이가 열렸어요!');
-          renderCoins();
+          renderCoins(true);
           renderMatchResult();
         } else {
-          confirmModal('엽전이 부족해요 🥲', `궁합 상세 풀이는 ${Store.PRICES.match}냥이 필요해요.`, [
-            { label: '광고 보고 +' + Store.REWARDS.ad + '냥', gold: true, fn: watchAd },
-            { label: '계산대 가기', fn: () => switchTab('shop') },
-          ]);
+          needCoins(`궁합 상세 풀이는 ${Store.PRICES.match}냥이 필요해요.`);
         }
       });
-      $('#btn-match-ad').addEventListener('click', watchAd);
     }
   }
 
@@ -1073,7 +1064,7 @@
     const wrap = $('#tab-mbti');
     wrap.innerHTML = `
       <div class="section-head">
-        <h2>🧩 MBTI × 사주 궁합</h2>
+        <h2>MBTI × 사주 궁합</h2>
         <p>서양의 성격 유형과 동양의 사주가 만나면?</p>
       </div>
       <div class="card">
@@ -1096,7 +1087,7 @@
     });
 
     if (profile.mbti) renderMbtiResult(profile.mbti);
-    else $('#mbti-result').innerHTML = `<div class="notice-box">☝️ MBTI를 선택하면 사주와 결합한 해석을 보여드려요.</div>`;
+    else $('#mbti-result').innerHTML = `<div class="notice-box">MBTI를 선택하면 사주와 결합한 해석을 보여드려요.</div>`;
   }
 
   function renderMbtiResult(type) {
@@ -1111,116 +1102,98 @@
         <div class="info-line"><span class="ik">사주</span><span><b>${saju.dayMasterName} 일간 — ${r.dmInfo.title}</b><br/><span class="muted">${r.dmInfo.core}</span></span></div>
         <div class="divider"></div>
         <p class="fortune-text">${r.synergy}</p>
-        <div class="rel-comment" style="margin-top:12px;">🌈 ${r.domAxisLabel}</div>
-        <div class="tarot-advice" style="margin-top:10px;">💡 성장 팁 — ${r.tip}</div>
+        <div class="rel-comment" style="margin-top:12px;">${r.domAxisLabel}</div>
+        <div class="tarot-advice" style="margin-top:10px;"><b>성장 팁</b> ${r.tip}</div>
       </div>`;
   }
 
   /* ==================== 상점 ==================== */
   function renderShop() {
-    const wrap = $('#tab-shop');
-    const adCnt = Store.adCountToday(todayKey());
+    const today = todayKey();
+    const left = Store.WORK_DAILY_LIMIT - Store.workCountToday(today);
+    const items = [
+      ['milk', '이번 주 운세', '7일 동안의 흐름', Store.PRICES.weekly, 'home', '#weekly-section'],
+      ['ramen', '심층 사주 리포트', '십신, 직업, 연애 풀이', Store.PRICES.deepReport, 'saju', '#deep-section'],
+      ['can', '타로 한 장 더', '하루 한 장은 무료', Store.PRICES.tarotExtra, 'tarot', null],
+      ['snack', '항목별 궁합 풀이', '상대 한 명마다 한 번', Store.PRICES.match, 'match', '#match-result'],
+    ];
 
-    wrap.innerHTML = `
-      <div class="section-head">
-        <h2>🛒 계산대</h2>
-        <p>저희 가게는 엽전으로 계산합니다. 광고를 보시거나 매일 도장을 찍으면 엽전을 드려요.</p>
-      </div>
+    $('#tab-shop').innerHTML = `
+      <div class="section-head"><h2>계산대</h2><p>이 가게는 돈 대신 엽전만 받아요. 도장을 찍거나 진열을 도와주시면 드려요.</p></div>
+      <div class="shop-layout">
+        <div class="card till">
+          <div class="till-screen"><span>내 엽전</span><b><span id="shop-balance-num">${Store.getCoins() || 0}</span>냥</b></div>
+          <button class="btn-gold" id="btn-shop-attend" ${Store.canAttend(today) ? '' : 'disabled'}>${Store.canAttend(today) ? `출석 도장 찍고 ${Store.REWARDS.attendance}냥 받기` : '오늘 도장은 찍었어요'}</button>
+          <button class="btn-ghost" data-work ${left > 0 ? '' : 'disabled'}>${left > 0 ? `진열 알바하고 ${Store.REWARDS.work}냥 받기 (${left}번 남음)` : '오늘 알바는 끝났어요'}</button>
+        </div>
+        <div class="shelf-unit">
+          ${items.map(([g, name, desc, price, tab, sel]) => `
+            <button class="shelf-item" data-go="${tab}" data-sel="${sel || ''}">
+              ${Art.goods(g)}<b>${name}</b><span>${desc}</span><em>${price}냥</em>
+            </button>`).join('')}
+        </div>
+      </div>`;
 
-      <div class="card">
-        <div class="shop-balance">내 엽전 <b id="shop-balance-num">${Store.getCoins() || 0}</b> 냥</div>
-        <button class="btn-gold" id="btn-shop-ad" ${Store.canWatchAd(todayKey()) ? '' : 'disabled'}>
-          📺 광고 보고 +${Store.REWARDS.ad}냥 받기 (오늘 ${adCnt}/${Store.AD_DAILY_LIMIT})
-        </button>
-        <div style="height:8px;"></div>
-        <button class="btn-ghost" id="btn-shop-attend">🔖 출석 도장 찍고 +${Store.REWARDS.attendance}냥</button>
-      </div>
-
-      <div class="card">
-        <div class="card-title">🪙 엽전 충전<span class="spacer"></span><span class="muted">결제 준비 중</span></div>
-        ${Store.IAP_PACKAGES.map(p => `
-          <div class="shop-item">
-            <div class="shop-ico">${p.sub ? '🎟️' : '🪙'}</div>
-            <div class="shop-info">
-              <div class="shop-name">${p.sub ? '운세 편의점 정기권' : '엽전 ' + p.coins + '냥'}</div>
-              <div class="shop-desc">${p.bonus || '기본 패키지'}</div>
-            </div>
-            <button class="btn-ghost btn-sm" data-pkg="${p.id}">${p.price}</button>
-          </div>`).join('')}
-        <p class="muted" style="margin-top:10px;">💳 결제 기능은 현재 준비 중이에요. 지금은 광고 시청과 출석 도장으로 엽전을 모으실 수 있어요.</p>
-      </div>
-
-      <div class="card">
-        <div class="card-title">🧾 오늘의 진열대</div>
-        <div class="shop-item"><div class="shop-ico">🗓️</div><div class="shop-info"><div class="shop-name">주간 운세</div><div class="shop-desc">7일간의 흐름 + BEST/주의 날짜</div></div><div class="shop-price">${Store.PRICES.weekly}냥/주</div></div>
-        <div class="shop-item"><div class="shop-ico">🔮</div><div class="shop-info"><div class="shop-name">심층 사주 리포트</div><div class="shop-desc">십신·직업·연애 풀이 (영구 소장)</div></div><div class="shop-price">${Store.PRICES.deepReport}냥</div></div>
-        <div class="shop-item"><div class="shop-ico">🎴</div><div class="shop-info"><div class="shop-name">타로 추가 뽑기</div><div class="shop-desc">하루 1장 무료 이후 추가 뽑기</div></div><div class="shop-price">${Store.PRICES.tarotExtra}냥/장</div></div>
-        <div class="shop-item"><div class="shop-ico">💞</div><div class="shop-info"><div class="shop-name">궁합 상세 풀이</div><div class="shop-desc">네 항목 해설 + 조언 (상대별 영구)</div></div><div class="shop-price">${Store.PRICES.match}냥</div></div>
-      </div>
-    `;
-
-    $('#btn-shop-ad').addEventListener('click', watchAd);
-    $('#btn-shop-attend').addEventListener('click', () => {
-      if (Store.attend(todayKey())) {
-        toast('🪙 도장 찍었어요! 엽전 +' + Store.REWARDS.attendance + '냥');
-        renderCoins();
-        renderHome();
-      } else {
-        toast('오늘 도장은 이미 찍으셨어요 😊');
-      }
-    });
-    wrap.querySelectorAll('[data-pkg]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        Store.purchasePackage(btn.dataset.pkg, null, (msg) => toast(msg));
-      });
-    });
+    $('#btn-shop-attend').addEventListener('click', stamp);
+    $$('#tab-shop [data-go]').forEach(b => b.addEventListener('click', () => {
+      switchTab(b.dataset.go);
+      const target = b.dataset.sel && $(b.dataset.sel);
+      if (target && target.innerHTML) target.scrollIntoView({ block: 'center' });
+    }));
   }
 
-  /* ==================== 광고 (플레이스홀더) ==================== */
-  // Store.showRewardedAd가 호출하는 데모 광고 화면
-  window.AdPlaceholder = function (onComplete, onCancel) {
-    const modal = $('#ad-modal');
-    const count = $('#ad-countdown');
-    const skip = $('#ad-skip');
-    modal.classList.remove('hidden');
-    let n = 5;
-    count.textContent = n;
-    skip.disabled = true;
-    skip.textContent = '광고 시청 중...';
-    const timer = setInterval(() => {
-      n--;
-      count.textContent = n;
-      if (n <= 0) {
-        clearInterval(timer);
-        skip.disabled = false;
-        skip.textContent = '보상 받기 🎁';
-        skip.onclick = () => {
-          modal.classList.add('hidden');
-          onComplete();
-        };
-      }
-    }, 1000);
-  };
+  function needCoins(msg) {
+    const today = todayKey();
+    const actions = [];
+    if (Store.canWork(today)) actions.push({ label: `진열 알바하기 (${Store.REWARDS.work}냥)`, gold: true, fn: openWork });
+    if (Store.canAttend(today)) actions.push({ label: `출석 도장 찍기 (${Store.REWARDS.attendance}냥)`, gold: !actions.length, fn: stamp });
+    actions.push({ label: '닫기', fn: () => {} });
+    confirmModal('엽전이 모자라요', `${msg} 지금은 ${Store.getCoins() || 0}냥 있어요.${actions.length === 1 ? ' 내일 도장을 찍고 다시 들러 주세요.' : ''}`, actions);
+  }
 
-  function watchAd() {
-    closeModal();
-    if (!Store.canWatchAd(todayKey())) {
-      toast('오늘의 광고 시청 횟수를 모두 사용했어요 (' + Store.AD_DAILY_LIMIT + '/' + Store.AD_DAILY_LIMIT + ')');
-      return;
-    }
-    Store.showRewardedAd(() => {
-      Store.recordAdWatch(todayKey());
-      toast('🪙 엽전 +' + Store.REWARDS.ad + '냥 받았어요!');
-      renderCoins();
+  /* ==================== 진열 알바 ====================
+   * 선반에서 넘어진 상품을 눌러 세우면 끝. 멀쩡한 상품은 눌러도 흔들리기만 합니다. */
+  function openWork() {
+    if (!Store.canWork(todayKey())) return toast('오늘 알바는 끝났어요. 내일 또 도와주세요');
+    const N = 12, FALLEN = 5;
+    const order = Array.from({ length: N }, (_, i) => i).sort(() => Math.random() - 0.5);
+    const fallen = new Set(order.slice(0, FALLEN));
+    $('#modal-content').innerHTML = `
+      <div class="modal-title">넘어진 상품을 세워 주세요</div>
+      <div class="work-shelf">${Array.from({ length: N }, (_, i) => {
+        const g = Art.GOODS_NAMES[Math.floor(Math.random() * Art.GOODS_NAMES.length)];
+        const down = fallen.has(i);
+        return `<button class="${down ? 'down' : ''}" style="--r:${Math.random() < 0.5 ? -86 : 86}deg" aria-label="${down ? '넘어진 상품' : '상품'}">${Art.goods(g)}</button>`;
+      }).join('')}</div>
+      <p class="work-left">${FALLEN}개 남았어요</p>
+      <button class="btn-ghost" id="btn-work-quit">그만하기</button>`;
+    openModal();
+    $('#btn-work-quit').addEventListener('click', closeModal);
+    let left = FALLEN;
+    $('#modal-content .work-shelf').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || !left) return;
+      if (!b.classList.contains('down')) {
+        b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+        return;
+      }
+      b.classList.remove('down');
+      b.setAttribute('aria-label', '상품');
+      left--;
+      $('#modal-content .work-left').textContent = left ? left + '개 남았어요' : '깔끔해졌어요. 고맙습니다!';
+      if (left) return;
+      Store.recordWork(todayKey());
+      renderCoins(true);
       renderShop();
-    }, () => {
-      toast('광고 시청이 취소되었어요');
+      $('#btn-work-quit').textContent = `엽전 ${Store.REWARDS.work}냥 받기`;
+      $('#btn-work-quit').className = 'btn-gold';
+      $('#btn-work-quit').focus();
     });
   }
 
   /* ==================== 프로필 수정 ==================== */
   function openProfileEditor() {
-    confirmModal('프로필을 수정할까요? ⚙️', '생년월일 등 정보를 다시 입력하면 사주가 새로 계산됩니다.<br/><span class="muted">엽전과 잠금 해제 내역은 유지돼요. (심층 리포트는 프로필 기준이라 다시 열어야 해요)</span>', [
+    confirmModal('내 정보를 고칠까요?', '생년월일 등 정보를 다시 입력하면 사주가 새로 계산됩니다.<br/><span class="muted">엽전은 그대로예요. 심층 리포트는 생년월일마다 따로라 다시 사야 해요.</span>', [
       { label: '수정하기', gold: true, fn: () => {
         // 기존 값 채워 넣기
         $('#in-name').value = profile.name;
@@ -1243,6 +1216,8 @@
         $$('#in-gender .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.v === profile.gender));
         $('#main').classList.add('hidden');
         $('#bottom-nav').classList.add('hidden');
+        $('#coin-badge').classList.add('hidden');
+        $('#btn-settings').classList.add('hidden');
         $('#onboarding').classList.remove('hidden');
         window.scrollTo({ top: 0 });
       } },
@@ -1263,7 +1238,7 @@
     if (!g) return;
     confirmModal(
       `${word} <span class="term-read">${g.read}</span>`,
-      `<div class="term-plain">💬 ${g.plain}</div><p style="margin-top:10px;">${g.full}</p>`,
+      `<div class="term-plain">${g.plain}</div><p style="margin-top:10px;">${g.full}</p>`,
       [{ label: '알겠어요', gold: true, fn: () => {} }]
     );
   }
@@ -1272,6 +1247,7 @@
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-term]');
     if (btn) openGlossary(btn.dataset.term);
+    if (e.target.closest('[data-work]')) openWork();
   });
 
   /* ==================== 공용 UI ==================== */
@@ -1284,7 +1260,6 @@
   }
 
   function confirmModal(title, bodyHtml, actions) {
-    const modal = $('#modal');
     const content = $('#modal-content');
     content.innerHTML = `
       <div class="modal-title">${title}</div>
@@ -1292,17 +1267,40 @@
       <div class="modal-actions">
         ${actions.map((a, i) => `<button class="${a.gold ? 'btn-gold' : 'btn-ghost'}" data-i="${i}">${a.label}</button>`).join('')}
       </div>`;
-    modal.classList.remove('hidden');
+    openModal();
     content.querySelectorAll('[data-i]').forEach(btn => {
       btn.addEventListener('click', () => {
         closeModal();
         actions[+btn.dataset.i].fn();
       });
     });
-    modal.onclick = (e) => { if (e.target === modal) closeModal(); };
   }
 
-  function closeModal() { $('#modal').classList.add('hidden'); }
+  let modalOpener = null;
+  function openModal() {
+    const modal = $('#modal');
+    if (modal.classList.contains('hidden')) modalOpener = document.activeElement;
+    modal.classList.remove('hidden');
+    modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+    $('#modal-content').scrollTop = 0;
+    $('#modal-content').focus();
+  }
+  function closeModal() {
+    $('#modal').classList.add('hidden');
+    if (modalOpener && modalOpener.isConnected) modalOpener.focus();
+    modalOpener = null;
+  }
+  document.addEventListener('keydown', (e) => {
+    const modal = $('#modal');
+    if (modal.classList.contains('hidden')) return;
+    if (e.key === 'Escape') closeModal();
+    if (e.key !== 'Tab') return;
+    // 창 밖으로 초점이 나가지 않게
+    const list = Array.from(modal.querySelectorAll('button:not([disabled])'));
+    const first = list[0], last = list[list.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === $('#modal-content'))) { last.focus(); e.preventDefault(); }
+    else if (!e.shiftKey && document.activeElement === last) { first.focus(); e.preventDefault(); }
+  });
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

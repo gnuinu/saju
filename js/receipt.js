@@ -23,16 +23,22 @@
   function wrapText(ctx, text, maxW) {
     const lines = [];
     let cur = '';
-    for (const ch of text) {
-      const test = cur + ch;
-      if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = ch; }
-      else cur = test;
+    for (const word of text.split(' ')) {
+      const test = cur ? cur + ' ' + word : word;
+      if (ctx.measureText(test).width <= maxW) { cur = test; continue; }
+      if (cur) lines.push(cur);
+      cur = '';
+      // 한 낱말이 한 줄보다 길 때만 글자 단위로 자른다
+      for (const ch of word) {
+        if (ctx.measureText(cur + ch).width > maxW && cur) { lines.push(cur); cur = ''; }
+        cur += ch;
+      }
     }
     if (cur) lines.push(cur);
     return lines;
   }
 
-  const SITE = 'gnuinu.github.io/saju';
+  const SITE = 'www.gnuinu.com/saju';
 
   function dateLabel(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} (${'일월화수목금토'[d.getDay()]})`;
@@ -47,7 +53,7 @@
   /* 머리말 — 두 종류 영수증이 공유합니다 */
   function pushHeader(push, subtitle) {
     push({ t: 'gap', h: 26 });
-    push({ t: 'center', text: '🏪 운세 편의점', font: f(23, 800), h: 30 });
+    push({ t: 'center', text: '운세 편의점', font: f(23, 800), h: 30 });
     push({ t: 'center', text: '24시간 열려 있는 나의 운세 가게', font: f(11), color: FAINT, h: 18 });
     if (subtitle) push({ t: 'center', text: subtitle, font: f(13, 800), h: 24 });
     push({ t: 'gap', h: 8 });
@@ -122,7 +128,7 @@
     push({ t: 'row', l: '합계', r: `${fortune.scores.total}점 / 100점`, font: f(15, 800), h: 26 });
 
     pushFooter(push, data.seed, fortune.day.hanja + ' · ' + dateStr.replace(/-/g, ''),
-      '감사합니다. 내일도 들러 주세요 🌙');
+      '감사합니다. 내일도 들러 주세요');
     return ops;
   }
 
@@ -133,7 +139,7 @@
     const ops = [];
     const push = (o) => ops.push(o);
 
-    pushHeader(push, '💞 궁합 영수증');
+    pushHeader(push, '궁합 영수증');
 
     push({ t: 'row', l: dateLabel(date), r: receiptNo(data.seed), font: f(11.5, 400, true), color: FAINT, h: 20 });
     push({ t: 'sep', style: 'dash', h: 14 });
@@ -146,7 +152,7 @@
     push({ t: 'sep', style: 'dash', h: 16 });
 
     match.categories.forEach(c => {
-      push({ t: 'row', l: `  ${c.emoji} ${c.name}`, r: `${c.score} / ${c.max}`, font: f(13), h: 25 });
+      push({ t: 'row', l: `  ${c.name}`, r: `${c.score} / ${c.max}`, font: f(13), h: 25 });
     });
 
     push({ t: 'sep', style: 'double', h: 16 });
@@ -163,13 +169,13 @@
     if (unlocked) {
       push({ t: 'sep', style: 'dash', h: 16 });
       ctx.font = f(12.5);
-      wrapText(ctx, '💡 ' + match.advice, CW - 8).forEach(line => {
+      wrapText(ctx, match.advice, CW - 8).forEach(line => {
         push({ t: 'center', text: line, font: f(12.5), h: 21 });
       });
     }
 
     pushFooter(push, data.seed, `${meSaju.day.hanja} × ${youSaju.day.hanja}`,
-      '우리 궁합도 뽑아 보실래요? 💞');
+      '우리 궁합도 뽑아 보실래요?');
     return ops;
   }
 

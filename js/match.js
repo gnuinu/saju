@@ -141,9 +141,9 @@
   function elemDesc(a, b, merged, fillA, fillB) {
     const E = global.SajuData.ELEMENT_DESC;
     const parts = [];
-    if (fillA >= 4) parts.push(`상대는 내게 부족한 <b>${a.lacking}(${E[a.lacking].emoji})</b> 기운을 넉넉히 갖고 있습니다.`);
-    else if (fillA === 0) parts.push(`내게 부족한 <b>${a.lacking}(${E[a.lacking].emoji})</b> 기운은 상대에게도 없습니다. 이 부분은 둘이 함께 채워 가야 합니다.`);
-    if (fillB >= 4) parts.push(`반대로 상대에게 부족한 <b>${b.lacking}(${E[b.lacking].emoji})</b> 기운은 내가 채워 줍니다.`);
+    if (fillA >= 4) parts.push(`상대는 내게 부족한 <b>${a.lacking}</b> 기운을 넉넉히 갖고 있습니다.`);
+    else if (fillA === 0) parts.push(`내게 부족한 <b>${a.lacking}</b> 기운은 상대에게도 없습니다. 이 부분은 둘이 함께 채워 가야 합니다.`);
+    if (fillB >= 4) parts.push(`반대로 상대에게 부족한 <b>${b.lacking}</b> 기운은 내가 채워 줍니다.`);
     const zero = global.Saju.ELEMENTS.filter(e => merged[e] === 0);
     if (zero.length) parts.push(`두 사람을 합쳐도 <b>${zero.join('·')}</b> 기운이 비어 있으니, 그 색과 방향을 생활에서 의식적으로 들이면 좋습니다.`);
     else parts.push('두 사람의 사주를 합치면 다섯 기운이 모두 채워집니다. 함께일 때 더 안정적인 조합입니다.');

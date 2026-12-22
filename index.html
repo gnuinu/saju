@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="운세 편의점 — 24시간 열려 있는 나의 운세 가게. 사주팔자·오늘의 운세·일일 타로·MBTI 결합 해석" />
-  <title>운세 편의점 🏪 — 24시간 열려 있는 나의 운세 가게</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏪</text></svg>" />
+  <title>운세 편의점</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#5b3fc4" />
   <link rel="apple-touch-icon" href="icon-180.png" />
   <link rel="canonical" href="https://www.gnuinu.com/saju/" />
   <meta property="og:type" content="website" />
@@ -26,19 +27,19 @@
     <!-- ===== 상단 바 ===== -->
     <header class="topbar">
       <a class="gnuinu-home" href="https://www.gnuinu.com/home/" aria-label="www.gnuinu.com" title="www.gnuinu.com"><svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true"><circle cx="32" cy="13" r="10" fill="#ff5a4e"/><circle cx="50" cy="26" r="10" fill="#ffb01f"/><circle cx="44" cy="48" r="10" fill="#2fbf8f"/><circle cx="20" cy="48" r="10" fill="#4a6bff"/><circle cx="14" cy="26" r="10" fill="#8a5bff"/></svg></a>
-      <div class="brand">🏪 운세 편의점</div>
+      <div class="brand">운세 편의점</div>
       <div class="topbar-right">
-        <button id="coin-badge" class="coin-badge" title="엽전 상점으로 이동">🪙 <span id="coin-amount">0</span></button>
-        <button id="btn-settings" class="icon-btn" title="프로필 수정">⚙️</button>
+        <button id="coin-badge" class="coin-badge hidden" title="계산대로 이동"><span class="sr">내 엽전</span><i data-art="coin"></i><span id="coin-amount">0</span></button>
+        <button id="btn-settings" class="icon-btn hidden" title="내 정보 수정" aria-label="내 정보 수정"><i data-art="gear"></i></button>
       </div>
     </header>
 
     <!-- ===== 온보딩 (프로필 입력) ===== -->
     <section id="onboarding" class="onboarding hidden">
+      <div class="onboard-scene" id="storefront"></div>
       <div class="onboard-card">
-        <h1 class="onboard-title">🏪 운세 편의점</h1>
-        <p class="onboard-tagline">24시간 열려 있는 나의 운세 가게</p>
-        <p class="onboard-sub">어서 오세요, 손님 👋<br/>생년월일만 알려 주시면<br/>딱 맞는 사주풀이와 오늘의 운세를 준비해 드릴게요.</p>
+        <h1 class="onboard-title">어서 오세요, 손님</h1>
+        <p class="onboard-sub">생년월일을 알려 주시면 사주풀이와 오늘의 운세를 바로 뽑아 드려요.</p>
 
         <form id="profile-form">
           <label class="field">
@@ -46,7 +47,7 @@
             <input type="text" id="in-name" maxlength="12" placeholder="예: 단골토끼" required />
           </label>
 
-          <label class="field">
+          <div class="field" role="group">
             <span>생년월일</span>
             <div class="seg" id="in-caltype">
               <button type="button" data-v="solar" class="seg-btn active">양력</button>
@@ -61,9 +62,9 @@
               <input type="checkbox" id="in-leap" /> 윤달이에요 <span id="leap-hint"></span>
             </label>
             <p class="cal-preview" id="cal-preview"></p>
-          </label>
+          </div>
 
-          <label class="field">
+          <div class="field" role="group">
             <span>태어난 시간</span>
             <div class="row2">
               <select id="in-hour"></select>
@@ -71,25 +72,25 @@
             </div>
             <label class="check-line"><input type="checkbox" id="in-hour-unknown" /> 태어난 시간을 몰라요</label>
             <label class="check-line"><input type="checkbox" id="in-solar-corr" checked /> 한국에서 태어났어요 (태양시 −30분 보정)</label>
-          </label>
+          </div>
 
-          <label class="field">
-            <span>성별 <small>(대운 방향을 정하는 값이에요)</small></span>
+          <div class="field" role="group">
+            <span>성별</span>
             <div class="seg" id="in-gender">
               <button type="button" data-v="F" class="seg-btn active">여성</button>
               <button type="button" data-v="M" class="seg-btn">남성</button>
               <button type="button" data-v="X" class="seg-btn">선택 안 함</button>
             </div>
-            <p class="muted" style="font-size:12px;margin-top:8px;">사주에서 성별은 대운(10년 주기 운)이 순행할지 역행할지를 결정합니다. 선택하지 않으면 대운·배우자성 해석은 생략돼요.</p>
-          </label>
+            <p class="muted field-note">선택하지 않으면 10년마다 바뀌는 대운과 배우자 풀이는 빠져요.</p>
+          </div>
 
           <label class="field">
-            <span>MBTI <small>(선택)</small></span>
+            <span>MBTI <small>(없어도 돼요)</small></span>
             <select id="in-mbti"><option value="">모르거나 나중에 할게요</option></select>
           </label>
 
-          <button type="submit" class="btn-primary btn-big">내 사주 보러 가기 ✨</button>
-          <p class="onboard-note">입력한 정보는 이 기기(브라우저)에만 저장됩니다.</p>
+          <button type="submit" class="btn-primary btn-big">가게로 들어가기</button>
+          <p class="onboard-note">적으신 정보는 이 기기에만 저장돼요.</p>
         </form>
       </div>
     </section>
@@ -117,34 +118,22 @@
     </main>
 
     <!-- ===== 하단 네비게이션 ===== -->
-    <nav id="bottom-nav" class="bottom-nav hidden">
-      <button data-tab="home" class="nav-btn active"><span class="nav-ico">🏠</span>오늘</button>
-      <button data-tab="saju" class="nav-btn"><span class="nav-ico">📜</span>내 사주</button>
-      <button data-tab="tarot" class="nav-btn"><span class="nav-ico">🎴</span>타로</button>
-      <button data-tab="match" class="nav-btn"><span class="nav-ico">💞</span>궁합</button>
-      <button data-tab="mbti" class="nav-btn"><span class="nav-ico">🧩</span>MBTI</button>
-      <button data-tab="shop" class="nav-btn"><span class="nav-ico">🛒</span>계산대</button>
+    <nav id="bottom-nav" class="bottom-nav hidden" aria-label="가게 안내">
+      <button data-tab="home" class="nav-btn active"><i data-art="receipt"></i>오늘</button>
+      <button data-tab="saju" class="nav-btn"><i data-art="pillars"></i>내 사주</button>
+      <button data-tab="tarot" class="nav-btn"><i data-art="cards"></i>타로</button>
+      <button data-tab="match" class="nav-btn"><i data-art="match"></i>궁합</button>
+      <button data-tab="mbti" class="nav-btn"><i data-art="mbti"></i>MBTI</button>
+      <button data-tab="shop" class="nav-btn"><i data-art="counter"></i>계산대</button>
     </nav>
-
-    <!-- ===== 광고 플레이스홀더 모달 ===== -->
-    <div id="ad-modal" class="modal hidden">
-      <div class="modal-card ad-card">
-        <div class="ad-screen">
-          <div class="ad-label">AD</div>
-          <p class="ad-text">광고가 여기에 표시됩니다<br/><small>(광고 SDK 연동 예정 자리)</small></p>
-          <div class="ad-count" id="ad-countdown">5</div>
-        </div>
-        <button id="ad-skip" class="btn-ghost" disabled>광고 시청 중...</button>
-      </div>
-    </div>
 
     <!-- ===== 범용 모달 ===== -->
     <div id="modal" class="modal hidden">
-      <div class="modal-card" id="modal-content"></div>
+      <div class="modal-card" id="modal-content" role="dialog" aria-modal="true" tabindex="-1"></div>
     </div>
 
     <!-- ===== 토스트 ===== -->
-    <div id="toast" class="toast hidden"></div>
+    <div id="toast" class="toast hidden" role="status"></div>
   </div>
 
   <script src="js/saju.js"></script>
@@ -156,6 +145,7 @@
   <script src="js/fortune.js"></script>
   <script src="js/store.js"></script>
   <script src="js/receipt.js"></script>
+  <script src="js/art.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
