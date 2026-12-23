@@ -86,7 +86,7 @@
     pushHeader(push, null);
 
     push({ t: 'row', l: dateStr, r: `일진 ${fortune.day.name}`, font: f(11.5, 400, true), color: FAINT, h: 20 });
-    push({ t: 'row', l: '손님', r: `${profile.name} 님`, font: f(12.5, 700), h: 21 });
+    push({ t: 'row', l: '받는 분', r: profile.name === '손님' ? '손님' : `${profile.name} 님`, font: f(12.5, 700), h: 21 });
     push({ t: 'row', l: '사주', r: `${saju.dayMasterName}${saju.dayMasterElem} 일간 · ${saju.zodiac}띠`, font: f(11.5), color: FAINT, h: 19 });
     if (lunar) push({ t: 'row', l: '생일', r: lunar, font: f(11), color: FAINT, h: 18 });
 

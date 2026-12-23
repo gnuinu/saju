@@ -241,7 +241,7 @@
             <article class="paper">
               <div class="r-shop">운세 편의점</div>
               <div class="r-meta"><span>${dateStr}</span><span>${term('일진')} ${f.day.name}(${f.day.hanja})</span></div>
-              <div class="r-meta"><span>손님</span><b>${esc(profile.name)} 님</b></div>
+              <div class="r-meta"><span>받는 분</span><b>${esc(profile.name)}${profile.name === '손님' ? '' : ' 님'}</b></div>
               <hr class="double"/>
               <h1 class="r-head">${f.headline}</h1>
               <div class="r-total"><span>오늘의 총운</span><b>${f.scores.total}<small>점</small></b></div>
@@ -430,7 +430,7 @@
 
     $('#tab-saju').innerHTML = `
       <div class="section-head">
-        <h2>${esc(profile.name)}님의 사주팔자</h2>
+        <h2>${esc(profile.name)}${profile.name === '손님' ? '' : '님'}의 사주팔자</h2>
         <p>${birthStr} · ${saju.sajuYear}년생 ${saju.zodiac}띠</p>
       </div>
 
