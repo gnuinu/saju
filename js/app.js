@@ -13,6 +13,8 @@
   const HANJA = { 목: '木', 화: '火', 토: '土', 금: '金', 수: '水' };
   const todayKey = () => Fortune.dateKey(new Date());
   const profileSig = (p) => [p.name, p.year, p.month, p.day, p.hourUnknown ? 'x' : p.hour + ':' + p.minute].join('|');
+  // 심층분석은 이름, 시간, 성별을 나중에 고쳐도 다시 사지 않게 생일만 본다
+  const deepSig = (p) => [p.year, p.month, p.day].join('|');
   // 일간 상징("보석과 칼날 ")에서 이름만
   const symName = (dm) => dm.symbol.split(' ').slice(0, -1).join(' ');
   // 만 나이
@@ -205,9 +207,10 @@
   function switchTab(name) {
     $$('.tab').forEach(t => t.classList.remove('active'));
     $('#tab-' + name).classList.add('active');
+    const on = name === 'deep' ? 'saju' : name;
     $$('.nav-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.tab === name);
-      b.toggleAttribute('aria-current', b.dataset.tab === name);
+      b.classList.toggle('active', b.dataset.tab === on);
+      b.dataset.tab === on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
     });
     window.scrollTo({ top: 0 });
   }
@@ -459,6 +462,8 @@
         <div class="info-line"><span class="ik">주의점</span><span>${dm.caution}</span></div>
       </div>
 
+      <div id="deep-section"></div>
+
       <div class="card">
         <div class="card-title">${term('오행')} 밸런스</div>
         ${Saju.ELEMENTS.map(e => `
@@ -477,13 +482,11 @@
       ${renderVoidCard()}
       ${renderSinsalCard()}
 
-      <div id="deep-section"></div>
-
       ${saju.boundaryUncertain ? `
       <div class="card" >
         <div class="card-title">확인이 필요해요</div>
         <p class="fortune-text">태어나신 날이 ${term('절기')}가 바뀌는 바로 그날입니다. 절기는 <b>시각</b>까지 따지기 때문에, 태어난 시간에 따라 ${term('년주')} 또는 ${term('월주')}가 달라질 수 있어요.</p>
-        <p class="muted" style="margin-top:8px;">현재는 정오(12시)에 태어난 것으로 계산했습니다. 정확한 시간을 아신다면 에서 입력해 주세요.</p>
+        <p class="muted" style="margin-top:8px;">현재는 정오(12시)에 태어난 것으로 계산했습니다. 정확한 시간을 아신다면 오른쪽 위 내 정보에서 고쳐 주세요.</p>
       </div>` : ''}
 
       <div class="card">
@@ -506,7 +509,7 @@
     const genderBtn = $('#btn-set-gender');
     if (genderBtn) genderBtn.addEventListener('click', openProfileEditor);
 
-    renderDeepReport();
+    renderDeepCard();
   }
 
   /* ---------- 대운 (성별 기반) ---------- */
@@ -613,119 +616,46 @@
       </div>`;
   }
 
-  /* ---------- 심층 리포트 (유료 상품) ---------- */
-  function renderDeepReport() {
-    const sig = profileSig(profile);
-    const unlocked = Store.isDeepUnlocked(sig);
+  /* ---------- 심층분석 (유료 상품) ----------
+   * 첫 줄은 누구나 보고, 나머지는 따로 여는 화면에서 봅니다. */
+  function renderDeepCard() {
+    if (typeof DeepView === 'undefined') return;
+    const unlocked = Store.isDeepUnlocked(deepSig(profile), profileSig(profile));
+    const t = DeepView.teaser(saju, new Date(), ageOf(profile));
     const wrap = $('#deep-section');
-
-    if (!unlocked) {
-      wrap.innerHTML = `
-        <div class="card product">
-          <div class="product-pic">${Art.goods('ramen')}</div>
-          <div class="product-info">
-            <h3>심층 사주 리포트</h3>
-            <ul><li>내 사주에 든 십신 풀이</li><li>직업과 적성, 연애와 인연</li><li>올해의 운과 지금의 대운</li></ul>
-          </div>
-          <button class="btn-gold" id="btn-unlock-deep">${Art.coin()} ${Store.PRICES.deepReport}냥으로 사기</button>
-        </div>`;
-      $('#btn-unlock-deep').addEventListener('click', () => {
-        if (Store.unlockDeep(sig)) {
-          renderCoins(true);
-          renderDeepReport();
-        } else {
-          needCoins(`심층 리포트는 ${Store.PRICES.deepReport}냥이 필요해요.`);
-        }
-      });
-      return;
-    }
-
-    const dm = SajuData.DAY_MASTER[saju.dayMasterName];
-    const g = saju.tenGods;
-    const seen = new Set();
-    const godList = [
-      ['년주', g.year.stem], ['년주', g.year.branch],
-      ['월주', g.month.stem], ['월주', g.month.branch],
-      ['일지', g.day.branch],
-      ...(g.hour ? [['시주', g.hour.stem], ['시주', g.hour.branch]] : []),
-    ].filter(([, name]) => {
-      if (!SajuData.TEN_GOD_DESC[name] || seen.has(name)) return false;
-      seen.add(name);
-      return true;
-    });
-
     wrap.innerHTML = `
-      <div class="card">
-        <div class="card-title">심층 사주 리포트</div>
-
-        <p class="fortune-text" style="margin-bottom:12px;">내 사주에 들어와 있는 <b>${term('십신', '십신(十神)의 별')}</b>들입니다. 각 별은 인생에서 강하게 작동하는 에너지의 방향을 보여 줍니다.</p>
-        ${godList.map(([pos, name]) => {
-          const d = SajuData.TEN_GOD_DESC[name];
-          return `<div class="info-line"><span class="ik">${term(name)}</span><span><b>${d.short}</b> <span class="muted">(${pos})</span><br/><span class="muted">${d.desc}</span></span></div>`;
-        }).join('')}
-
-        <div class="divider"></div>
-        <div class="card-title">직업·적성 풀이</div>
-        <p class="fortune-text">${dm.job}에서 재능이 빛나는 사주입니다. ${SajuData.ELEMENT_DESC[saju.dominant].desc}</p>
-
-        <div class="divider"></div>
-        <div class="card-title">연애·인연 풀이</div>
-        <p class="fortune-text">${dm.love}</p>
-        <p class="muted" style="margin-top:6px;">일지(배우자궁)에 <b>${g.day.branch}</b>의 기운이 자리해, ${SajuData.TEN_GOD_DESC[g.day.branch] ? SajuData.TEN_GOD_DESC[g.day.branch].short + '의 인연이 배우자 자리에서 작동합니다.' : '인연의 기운이 흐릅니다.'}</p>
-        ${renderSpouseBlock()}
-
-        <div class="divider"></div>
-        <div class="card-title">${new Date().getFullYear()}년 ${term('세운')} · 지금의 ${term('대운')}</div>
-        ${renderYearlyBlock()}
-
-        <div class="divider"></div>
-        <div class="card-title">점장님 한마디</div>
-        <p class="fortune-text">${dm.caution} ${SajuData.ELEMENT_DESC[saju.lacking].lack}</p>
+      <div class="card product deep-card">
+        <div class="product-pic">${Art.goods('bento')}</div>
+        <div class="product-info"><p>심층분석이 본 ${profile.name === '손님' ? '손님은' : esc(profile.name) + '님은'}</p><h3>${t.head}</h3></div>
+        <ul><li>다섯 기운의 비율과 힘의 저울</li><li>일, 돈, 사랑, 사람, 마음에 대한 답</li><li>10년 흐름, 앞으로 5년과 열두 달</li></ul>
+        <button class="btn-gold" id="btn-deep">${unlocked ? '심층분석 열기' : `${Art.coin()} ${Store.PRICES.deepReport}냥으로 심층분석 보기`}</button>
       </div>`;
+    $('#btn-deep').addEventListener('click', () => {
+      if (unlocked) return openDeep(false);
+      if (!Store.unlockDeep(deepSig(profile))) return needCoins(`심층분석은 ${Store.PRICES.deepReport}냥이 필요해요.`);
+      renderCoins(true);
+      renderDeepCard();
+      openDeep(true);
+    });
   }
 
-  /* ---------- 배우자성 블록 (성별 기반) ---------- */
-  function renderSpouseBlock() {
-    const sp = saju.spouse;
-    if (!sp) return `<p class="muted" style="margin-top:6px;">성별을 선택하시면 배우자성(남자는 재성, 여자는 관성) 해석을 함께 보여드려요.</p>`;
-    const D = SajuData.SPOUSE_DESC[saju.gender];
-    const body = sp.count >= 3 ? D.many : sp.count === 0 ? D.none : D.one;
-    return `
-      <div class="rel-comment" style="margin-top:10px;">
-        ${D.intro} 당신의 사주에는 ${term(saju.gender === 'M' ? '재성' : '관성', D.star)}이 <b>${sp.count}개</b> 있습니다.<br/><br/>${body}
-      </div>`;
+  function openDeep(fresh) {
+    DeepView.render($('#tab-deep'), {
+      saju, fresh, term, age: ageOf(profile),
+      name: profile.name === '손님' ? '손님' : esc(profile.name) + '님',
+      onBack: () => history.back(),
+      onGender: openProfileEditor,
+    });
+    history.pushState({ deep: 1 }, '');
+    switchTab('deep');
   }
-
-  /* ---------- 올해 세운 + 현재 대운 ---------- */
-  function renderYearlyBlock() {
-    const y = new Date().getFullYear();
-    // 세운: 해당 연도의 년간지
-    const stem = ((y - 4) % 10 + 10) % 10;
-    const branch = ((y - 4) % 12 + 12) % 12;
-    const god = Saju.tenGod(saju.dayMaster, stem);
-    const gd = SajuData.TEN_GOD_DESC[god];
-    const name = Saju.STEMS[stem] + Saju.BRANCHES[branch];
-    const hanja = Saju.STEM_HANJA[stem] + Saju.BRANCH_HANJA[branch];
-    const rel = Saju.branchRelation(saju.day.branch, branch);
-    const relTxt = SajuData.RELATION_COMMENT[rel];
-
-    let cur = '';
-    if (saju.luck) {
-      const age = ageOf(profile);
-      const d = saju.luck.list.find(x => age >= x.from && age <= x.to);
-      if (d) {
-        const lg = Saju.tenGod(saju.dayMaster, d.stem);
-        const lgd = SajuData.TEN_GOD_DESC[lg];
-        cur = `<p class="fortune-text" style="margin-top:10px;">지금은 <b>${d.hanja} ${d.name} 대운</b>(${d.from}~${d.to}세) 한가운데입니다. ${lgd ? lgd.short + ' — ' + lgd.desc : ''}</p>`;
-      }
-    }
-
-    return `
-      <p class="fortune-text">${y}년은 <b>${hanja} ${name}년</b>, 당신의 일간에게는 <b>${god}</b>의 해입니다.
-      ${gd ? gd.short + ' — ' + gd.desc : ''}</p>
-      ${relTxt ? `<div class="rel-comment" style="margin-top:10px;">${relTxt}</div>` : ''}
-      ${cur}`;
-  }
+  // 휴대폰의 뒤로 가기로도 내 사주에 돌아온다
+  window.addEventListener('popstate', () => {
+    if (!$('#tab-deep').classList.contains('active') || $('#main').classList.contains('hidden')) return;
+    closeModal();
+    switchTab('saju');
+    $('#deep-section').scrollIntoView({ block: 'center' });
+  });
 
   /* ==================== 타로 ==================== */
   function renderTarot() {
@@ -1113,7 +1043,7 @@
     const left = Store.WORK_DAILY_LIMIT - Store.workCountToday(today);
     const items = [
       ['milk', '이번 주 운세', '7일 동안의 흐름', Store.PRICES.weekly, 'home', '#weekly-section'],
-      ['ramen', '심층 사주 리포트', '십신, 직업, 연애 풀이', Store.PRICES.deepReport, 'saju', '#deep-section'],
+      ['bento', '심층분석', '고민별 답과 앞날의 흐름', Store.PRICES.deepReport, 'saju', '#deep-section'],
       ['can', '타로 한 장 더', '하루 한 장은 무료', Store.PRICES.tarotExtra, 'tarot', null],
       ['snack', '항목별 궁합 풀이', '상대 한 명마다 한 번', Store.PRICES.match, 'match', '#match-result'],
     ];
@@ -1193,7 +1123,7 @@
 
   /* ==================== 프로필 수정 ==================== */
   function openProfileEditor() {
-    confirmModal('내 정보를 고칠까요?', '생년월일 등 정보를 다시 입력하면 사주가 새로 계산됩니다.<br/><span class="muted">엽전은 그대로예요. 심층 리포트는 생년월일마다 따로라 다시 사야 해요.</span>', [
+    confirmModal('내 정보를 고칠까요?', '생년월일 등 정보를 다시 입력하면 사주가 새로 계산됩니다.<br/><span class="muted">엽전은 그대로예요. 생일이 바뀌지 않으면 심층분석도 다시 사지 않아도 돼요.</span>', [
       { label: '수정하기', gold: true, fn: () => {
         // 기존 값 채워 넣기
         $('#in-name').value = profile.name;

@@ -331,6 +331,56 @@ const wrapped = Receipt.wrapText(fakeCtx, '가나다라마바사아자차카타�
 eq(wrapped.every(l => l.length <= 5), true, '줄바꿈이 최대 폭을 넘지 않음');
 eq(wrapped.join(''), '가나다라마바사아자차카타파하', '줄바꿈 후에도 글자 보존');
 
+console.log('[심층분석]');
+const Deep = require('../js/deep.js'); global.Deep = Deep;
+const DeepText = require('../js/deep-text.js'); global.DeepText = DeepText;
+global.Art = { element: () => '' };
+require('../js/deep-view.js');
+const DeepView = global.DeepView;
+const NOW = new Date(2026, 11, 23);
+eq(Deep.HIDDEN.every(l => l.reduce((a, x) => a + x[1], 0) === 30), true, '지장간 날수의 합은 모두 30일');
+const own = Saju.computeSaju({ year: 1995, month: 3, day: 21, hour: 9, minute: 0, solarCorrection: true, gender: 'F' });
+const da = Deep.analyze(own, NOW, 31);
+eq([own.year, own.month, own.day, own.hour].map(p => p.name).join(' '), '을해 기묘 신해 임진', '검증용 사주');
+eq(da.frame.name, '편재격', '묘월 신금, 년간에 을목이 드러남 → 편재격');
+eq(da.strength.side, 'weak', '재성과 식상이 많은 신금 → 신약');
+eq(da.need.main, '금', '재성이 많아 신약 → 비겁이 필요');
+const lamp = Deep.analyze(Saju.computeSaju({ year: 1979, month: 7, day: 9, hour: 20, minute: 30, solarCorrection: true, gender: 'M' }), NOW, 47);
+eq(lamp.need.main, '목', '많이 신약한 여름 정화 → 물보다 나무가 먼저');
+// 격국: 록지와 양인
+const fr = (d, m) => Deep.frame({ dayMaster: d, year: { stem: d }, month: { stem: d, branch: m }, hour: null }).name;
+eq(fr(0, 2), '건록격', '갑목 인월 → 건록격');
+eq(fr(0, 3), '양인격', '갑목 묘월 → 양인격');
+eq(fr(2, 0), '정관격', '병화 자월 → 정관격');
+eq(fr(8, 9), '정인격', '임수 유월 → 정인격');
+// 해와 달은 달력이 아니라 절기에 바뀐다
+eq(da.years.map(y => y.name).join(' '), '병오 정미 무신 기유 경술', '2026년 12월에 보는 앞으로 5년');
+eq(Deep.years(own, da.need, new Date(2027, 0, 20), 1)[0].year, 2026, '입춘 전 1월은 아직 앞 해');
+eq(da.focus.year, 2027, '입춘이 두 달 안이면 다가오는 해로 답함');
+eq(da.months.length, 12, '열두 달');
+eq(da.months[0].name + da.months[0].m, '경자12', '2026년 12월 하순 → 경자월');
+eq(Deep.months(own, da.need, new Date(2027, 0, 3))[0].name, '경자', '소한 전 1월 3일은 아직 경자월');
+eq(da.months.every((m, i) => !i || m.from - da.months[i - 1].to === 864e5), true, '달과 달 사이에 빈 날이 없음');
+eq(Deep.bond(2, 5), '형', '인-사 형'); eq(Deep.bond(0, 6), '충', '자-오 충');
+// 많은 사주를 돌려 빠진 문장이 없는지 본다
+let bad = '', cnt = 0;
+const heads = new Set();
+for (let i = 0; i < 1500; i++) {
+  const p = Saju.computeSaju({ year: 1931 + (i * 7) % 95, month: 1 + (i * 5) % 12, day: 1 + (i * 11) % 28, hour: (i * 13) % 24, minute: 0, hourUnknown: i % 7 === 0, solarCorrection: true, gender: 'MFX'[i % 3] });
+  const r = Deep.analyze(p, new Date(2026, i % 12, 1 + i % 28), i % 90);
+  if (Object.values(r.elems).reduce((a, b) => a + b, 0) !== 100) bad = '합이 100이 아님 ' + i;
+  const t = DeepView.teaser(p, NOW, 30);
+  heads.add(t.head);
+  const out = [t.head, t.season, DeepText.STRENGTH[r.strength.level], DeepText.NEED_WHY[r.need.why]]
+    .concat(['work', 'money', 'love', 'people', 'mind'].map(k => DeepView.answer(r, k, p)))
+    .concat(Saju.ELEMENTS.map(e => DeepView.bentoNote(r, e, p)), r.years.map(DeepView.yearNote), r.months.map(DeepView.monthNote), (r.decades || []).map(DeepView.decadeNote))
+    .concat(DeepView.linkList(r).map(l => DeepText.PAIR[l.pair][1][l.tone]));
+  out.forEach(x => { cnt++; if (!x || /undefined|NaN|null/.test(x)) bad = i + ': ' + x; });
+}
+eq(bad, '', `사주 1500개의 풀이 ${cnt}개에 빠진 문장이 없음`);
+eq(heads.size >= 14, true, '첫 줄 제목이 고르게 나옴 (' + heads.size + '가지)');
+eq(DeepView.answer(da, 'work', own), DeepView.answer(Deep.analyze(own, NOW, 31), 'work', own), '같은 날 같은 사주 → 같은 답');
+
 console.log('[콘텐츠 무결성]');
 let ok = true;
 Saju.STEMS.forEach(st => { if (!SajuData.DAY_MASTER[st]) ok = false; });

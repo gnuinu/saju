@@ -15,7 +15,7 @@
 
   const PRICES = {
     weekly: 10,      // 주간 운세 (주 단위 잠금 해제)
-    deepReport: 20,  // 심층 사주 리포트 (영구 해제)
+    deepReport: 20,  // 심층분석 (영구 해제)
     tarotExtra: 5,   // 타로 추가 뽑기
     match: 30,       // 궁합 상세 풀이 (상대별 영구 해제)
   };
@@ -116,11 +116,15 @@
     return true;
   }
 
-  // 심층 리포트 (프로필 기준 영구)
-  function isDeepUnlocked(profileSig) { return getState().deepSig === profileSig; }
-  function unlockDeep(profileSig) {
+  // 심층분석 (생일마다 영구). oldSig 는 예전 '심층 사주 리포트'를 산 손님을 위한 것
+  function isDeepUnlocked(sig, oldSig) {
+    const s = getState();
+    return (s.deepSigs || []).indexOf(sig) !== -1 || (!!oldSig && s.deepSig === oldSig);
+  }
+  function unlockDeep(sig) {
+    if (isDeepUnlocked(sig)) return true;
     if (!spendCoins(PRICES.deepReport)) return false;
-    setState({ deepSig: profileSig });
+    setState({ deepSigs: (getState().deepSigs || []).concat(sig) });
     return true;
   }
 

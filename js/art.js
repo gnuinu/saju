@@ -54,6 +54,8 @@
     can: '<rect x="16" y="16" width="32" height="56" rx="6" fill="#19b38a"/><path d="M16 34h32v18H16z" fill="#fff"/><circle cx="32" cy="43" r="6" fill="#ffc93c"/><path d="M20 12h24l4 6H16z" fill="#cfd6e4"/>',
     // 과자 봉지
     snack: '<path d="M10 14l4 3 4-3 4 3 4-3 4 3 4-3 4 3 4-3 4 3 4-3 4 3v52l-4 3-4-3-4 3-4-3-4 3-4-3-4 3-4-3-4 3-4-3-4 3z" fill="#7a5af0"/><circle cx="32" cy="42" r="14" fill="#ffc93c"/><path d="M26 43c3 5 9 5 12 0" stroke="#7a4a00" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="27" cy="37" r="2" fill="#7a4a00"/><circle cx="37" cy="37" r="2" fill="#7a4a00"/>',
+    // 도시락
+    bento: '<rect x="3" y="26" width="58" height="46" rx="8" fill="#2a2140"/><path d="M8 31h23v23H8z" fill="#fff"/><path d="M35 31h21v13H35z" fill="#ef4b35"/><path d="M35 48h21v19H35z" fill="#4bb071"/><path d="M8 58h10v9H8z" fill="#37334f"/><path d="M22 58h9v9h-9z" fill="#ffd860"/><circle cx="19.500" cy="42.500" r="4" fill="#ef4b35"/><path d="M8 20h48M8 15h48" stroke="#b98a4b" stroke-width="3" stroke-linecap="round"/>',
   };
   const goods = (name) => svg('64 80', GOODS[name], 'goods');
   const GOODS_NAMES = Object.keys(GOODS);
