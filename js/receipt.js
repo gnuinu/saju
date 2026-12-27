@@ -7,6 +7,8 @@
 (function (global) {
   'use strict';
 
+  const { tr, n, read, dm, zodiac, day, guest, sir } = global.I18n;
+
   const W = 400;            // 논리 폭(px)
   const PAD = 26;
   const SCALE = 3;          // 고해상도 렌더링 배율
@@ -41,7 +43,7 @@
   const SITE = 'www.gnuinu.com/saju';
 
   function dateLabel(d) {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} (${'일월화수목금토'[d.getDay()]})`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} (${day(d.getDay())})`;
   }
 
   /* 영수증 번호 — 시드에서 뽑아 같은 조합이면 항상 같은 번호 */
@@ -53,8 +55,8 @@
   /* 머리말 — 두 종류 영수증이 공유합니다 */
   function pushHeader(push, subtitle) {
     push({ t: 'gap', h: 26 });
-    push({ t: 'center', text: '운세 편의점', font: f(23, 800), h: 30 });
-    push({ t: 'center', text: '24시간 열려 있는 나의 운세 가게', font: f(11), color: FAINT, h: 18 });
+    push({ t: 'center', text: tr('운세 편의점'), font: f(23, 800), h: 30 });
+    push({ t: 'center', text: tr('24시간 열려 있는 나의 운세 가게'), font: f(11), color: FAINT, h: 18 });
     if (subtitle) push({ t: 'center', text: subtitle, font: f(13, 800), h: 24 });
     push({ t: 'gap', h: 8 });
     push({ t: 'sep', style: 'double', h: 12 });
@@ -68,7 +70,7 @@
     push({ t: 'gap', h: 8 });
     push({ t: 'center', text: cta, font: f(12, 700), h: 22 });
     push({ t: 'center', text: SITE, font: f(11.5, 700, true), color: FAINT, h: 20 });
-    push({ t: 'center', text: '본 영수증은 재미로 보는 참고 자료입니다', font: f(10), color: FAINT, h: 18 });
+    push({ t: 'center', text: tr('본 영수증은 재미로 보는 참고 자료입니다'), font: f(10), color: FAINT, h: 18 });
     push({ t: 'gap', h: 26 });
   }
 
@@ -85,50 +87,50 @@
 
     pushHeader(push, null);
 
-    push({ t: 'row', l: dateStr, r: `일진 ${fortune.day.name}`, font: f(11.5, 400, true), color: FAINT, h: 20 });
-    push({ t: 'row', l: '받는 분', r: profile.name === '손님' ? '손님' : `${profile.name} 님`, font: f(12.5, 700), h: 21 });
-    push({ t: 'row', l: '사주', r: `${saju.dayMasterName}${saju.dayMasterElem} 일간 · ${saju.zodiac}띠`, font: f(11.5), color: FAINT, h: 19 });
-    if (lunar) push({ t: 'row', l: '생일', r: lunar, font: f(11), color: FAINT, h: 18 });
+    push({ t: 'row', l: dateStr, r: tr('일진 {0}', read(fortune.day.hanja, fortune.day.name) || fortune.day.hanja), font: f(11.5, 400, true), color: FAINT, h: 20 });
+    push({ t: 'row', l: tr('받는 분'), r: sir(profile.name), font: f(12.5, 700), h: 21 });
+    push({ t: 'row', l: tr('사주'), r: tr('{0} 일간 · {1}', dm(saju), zodiac(saju)), font: f(11.5), color: FAINT, h: 19 });
+    if (lunar) push({ t: 'row', l: tr('생일'), r: lunar, font: f(11), color: FAINT, h: 18 });
 
     push({ t: 'sep', style: 'dash', h: 16 });
 
     // 헤드라인
     ctx.font = f(14, 800);
-    wrapText(ctx, `「 ${fortune.headline} 」`, CW).forEach(line => {
+    wrapText(ctx, global.I18n.quote(fortune.headline), CW).forEach(line => {
       push({ t: 'center', text: line, font: f(14, 800), h: 22 });
     });
     push({ t: 'gap', h: 6 });
 
     // 총운
-    push({ t: 'row', l: '오늘의 총운', r: `${fortune.scores.total}점`, font: f(17, 800), h: 27 });
+    push({ t: 'row', l: tr('오늘의 총운'), r: tr('{0}점', fortune.scores.total), font: f(17, 800), h: 27 });
     push({ t: 'gap', h: 4 });
     push({ t: 'sep', style: 'dash', h: 16 });
 
     // 분야별
-    [['재물운', 'money'], ['애정운', 'love'], ['직장·학업운', 'work'], ['건강운', 'health']].forEach(([name, key]) => {
-      push({ t: 'row', l: `  ${name}`, r: `${fortune.scores[key]}점`, font: f(13), h: 24 });
+    [[tr('재물운'), 'money'], [tr('애정운'), 'love'], [tr('직장·학업운'), 'work'], [tr('건강운'), 'health']].forEach(([name, key]) => {
+      push({ t: 'row', l: '  ' + name, r: tr('{0}점', fortune.scores[key]), font: f(13), h: 24 });
     });
 
     push({ t: 'sep', style: 'dash', h: 16 });
 
     // 행운 아이템
     const L = fortune.lucky;
-    [['행운의 색', L.color], ['행운의 숫자', String(L.number)], ['행운의 방향', L.direction],
-     ['행운의 아이템', L.item], ['행운의 음식', L.food]].forEach(([k, v]) => {
+    [[tr('행운의 색'), L.color], [tr('행운의 숫자'), String(L.number)], [tr('행운의 방향'), L.direction],
+     [tr('행운의 아이템'), L.item], [tr('행운의 음식'), L.food]].forEach(([k, v]) => {
       push({ t: 'row', l: `  ${k}`, r: v, font: f(12.5), h: 23 });
     });
 
     // 오늘 뽑은 타로가 있으면 한 줄 추가
     if (tarot) {
       push({ t: 'sep', style: 'dash', h: 16 });
-      push({ t: 'row', l: '  오늘의 타로', r: `${tarot.card.emoji} ${tarot.card.name}${tarot.reversed ? ' (역)' : ''}`, font: f(12.5), h: 23 });
+      push({ t: 'row', l: '  ' + tr('오늘의 타로'), r: `${tarot.card.emoji} ${tarot.card.name}${tarot.reversed ? ` ${tr('(역)')}` : ''}`, font: f(12.5), h: 23 });
     }
 
     push({ t: 'sep', style: 'double', h: 16 });
-    push({ t: 'row', l: '합계', r: `${fortune.scores.total}점 / 100점`, font: f(15, 800), h: 26 });
+    push({ t: 'row', l: tr('합계'), r: tr('{0}점 / 100점', fortune.scores.total), font: f(15, 800), h: 26 });
 
     pushFooter(push, data.seed, fortune.day.hanja + ' · ' + dateStr.replace(/-/g, ''),
-      '감사합니다. 내일도 들러 주세요');
+      tr('감사합니다. 내일도 들러 주세요'));
     return ops;
   }
 
@@ -139,15 +141,15 @@
     const ops = [];
     const push = (o) => ops.push(o);
 
-    pushHeader(push, '궁합 영수증');
+    pushHeader(push, tr('궁합 영수증'));
 
     push({ t: 'row', l: dateLabel(date), r: receiptNo(data.seed), font: f(11.5, 400, true), color: FAINT, h: 20 });
     push({ t: 'sep', style: 'dash', h: 14 });
 
     // 두 사람
-    push({ t: 'row', l: me.name, r: `${meSaju.dayMasterName}${meSaju.dayMasterElem} · ${meSaju.zodiac}띠`, font: f(13.5, 700), h: 24 });
+    push({ t: 'row', l: guest(me.name), r: `${dm(meSaju)} · ${zodiac(meSaju)}`, font: f(13.5, 700), h: 24 });
     push({ t: 'center', text: '×', font: f(13, 800), color: FAINT, h: 20 });
-    push({ t: 'row', l: you.name, r: `${youSaju.dayMasterName}${youSaju.dayMasterElem} · ${youSaju.zodiac}띠`, font: f(13.5, 700), h: 24 });
+    push({ t: 'row', l: guest(you.name), r: `${dm(youSaju)} · ${zodiac(youSaju)}`, font: f(13.5, 700), h: 24 });
 
     push({ t: 'sep', style: 'dash', h: 16 });
 
@@ -156,14 +158,14 @@
     });
 
     push({ t: 'sep', style: 'double', h: 16 });
-    push({ t: 'row', l: '합계', r: `${match.total}점 / 100점`, font: f(17, 800), h: 29 });
+    push({ t: 'row', l: tr('합계'), r: tr('{0}점 / 100점', match.total), font: f(17, 800), h: 29 });
     ctx.font = f(13.5, 800);
-    wrapText(ctx, `「 ${match.verdict} 」`, CW).forEach(line => {
+    wrapText(ctx, global.I18n.quote(match.verdict), CW).forEach(line => {
       push({ t: 'center', text: line, font: f(13.5, 800), h: 22 });
     });
     push({ t: 'gap', h: 6 });
     push({ t: 'sep', style: 'dash', h: 16 });
-    push({ t: 'center', text: `일지 ${match.branchPair} · 일간 ${match.stemPair} · 띠 ${match.zodiacPair}`, font: f(12), color: FAINT, h: 22 });
+    push({ t: 'center', text: tr('일지 {0} · 일간 {1} · 띠 {2}', n(match.branchPair), n(match.stemPair), n(match.zodiacPair)), font: f(12), color: FAINT, h: 22 });
 
     // 조언은 상세 풀이를 연 경우에만 인쇄합니다
     if (unlocked) {
@@ -175,7 +177,7 @@
     }
 
     pushFooter(push, data.seed, `${meSaju.day.hanja} × ${youSaju.day.hanja}`,
-      '우리 궁합도 뽑아 보실래요?');
+      tr('우리 궁합도 뽑아 보실래요?'));
     return ops;
   }
 
@@ -272,8 +274,8 @@
 
   function fileName(data) {
     const d = data.type === 'match' ? data.date : data.fortune.date;
-    const kind = data.type === 'match' ? '궁합' : '영수증';
-    return `운세편의점_${kind}_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.png`;
+    const kind = data.type === 'match' ? tr('궁합') : tr('영수증');
+    return `${tr('운세편의점')}_${kind}_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.png`;
   }
 
   function download(canvas, name) {
@@ -295,7 +297,7 @@
     return toBlob(canvas).then(blob => {
       const file = new File([blob], name, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-        return navigator.share({ files: [file], title: '운세 편의점 영수증' })
+        return navigator.share({ files: [file], title: tr('운세 편의점 영수증') })
           .then(() => 'shared')
           .catch(err => (err && err.name === 'AbortError') ? 'cancelled' : download(canvas, name));
       }

@@ -14,6 +14,7 @@
   'use strict';
 
   const S = () => global.Saju;
+  const I = () => global.I18n;
   const M = () => global.Match;
 
   /* 지장간과 날수(월률분야). 마지막이 본기 */
@@ -266,8 +267,8 @@
     POS.forEach(k => {
       const p = saju[k];
       if (!p) return;
-      if (k !== 'day' && GROUP_OF[S().tenGod(saju.dayMaster, p.stem)] === group) out.push(`${POS_NAME[k]}간 ${S().STEMS[p.stem]}(${S().STEM_HANJA[p.stem]})`);
-      if (GROUP_OF[S().tenGod(saju.dayMaster, mainStem(p.branch))] === group) out.push(`${POS_NAME[k]}지 ${S().BRANCHES[p.branch]}(${S().BRANCH_HANJA[p.branch]})`);
+      if (k !== 'day' && GROUP_OF[S().tenGod(saju.dayMaster, p.stem)] === group) out.push(`${I().n(POS_NAME[k] + '간')} ${I().gz(S().STEM_HANJA[p.stem], S().STEMS[p.stem])}`);
+      if (GROUP_OF[S().tenGod(saju.dayMaster, mainStem(p.branch))] === group) out.push(`${I().n(POS_NAME[k] + '지')} ${I().gz(S().BRANCH_HANJA[p.branch], S().BRANCHES[p.branch])}`);
     });
     return out;
   }

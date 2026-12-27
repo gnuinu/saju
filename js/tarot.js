@@ -37,6 +37,7 @@
     return { card: CARDS[idx], reversed };
   }
 
+  global.I18n.over('Tarot', { CARDS });
   global.Tarot = { CARDS, drawCard };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.Tarot;
 })(typeof window !== 'undefined' ? window : globalThis);

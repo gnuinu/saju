@@ -1,4 +1,5 @@
 /* 만세력 엔진 검증 테스트: node tests/test.js */
+global.I18n = require('../js/i18n.js');
 const Saju = require('../js/saju.js');
 global.Saju = Saju;
 const SajuData = require('../js/data.js');
@@ -392,6 +393,12 @@ ok = true;
 eq(ok, true, '십신 10종 해설·운세 테마 모두 존재');
 eq(Tarot.CARDS.length, 22, '메이저 아르카나 22장');
 eq(Mbti.TYPES.length, 16, 'MBTI 16유형');
+
+console.log('[번역]');
+['en', 'ja', 'zh'].forEach(l => {
+  try { require('child_process').execFileSync(process.execPath, [__dirname + '/lang.js', l], { stdio: ['ignore', 'inherit', 'pipe'] }); pass++; }
+  catch (e) { fail++; console.error('  ✗ ' + l + ' ' + String(e.stderr).split('\n').find(x => /Error/.test(x))); }
+});
 
 console.log('\n결과: ' + pass + ' 통과, ' + fail + ' 실패');
 process.exit(fail ? 1 : 0);

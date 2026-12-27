@@ -361,10 +361,10 @@
     무난: '',
   };
 
-  global.SajuData = {
+  global.SajuData = global.I18n.over('SajuData', {
     DAY_MASTER, ELEMENT_DESC, TEN_GOD_DESC, FORTUNE_CATEGORIES, LUCKY,
     DAILY_THEME, RELATION_COMMENT, SINSAL_DESC, LUCK_INTRO,
     LIFE_STAGE_DESC, VOID_DESC, GLOSSARY,
-  };
+  });
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SajuData;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -5,6 +5,8 @@
 (function (global) {
   'use strict';
 
+  const { tr } = global.I18n;
+
   const S = () => global.Saju;
   const D = () => global.SajuData;
 
@@ -79,9 +81,9 @@
     const avg = Math.round(days.reduce((s, d) => s + d.scores.total, 0) / 7);
 
     let summary;
-    if (avg >= 75) summary = '전반적으로 순풍이 부는 한 주입니다. 미뤄 온 도전을 꺼내기 좋은 타이밍이에요.';
-    else if (avg >= 60) summary = '무난한 흐름 속에 기회가 숨어 있는 한 주입니다. 좋은 날을 골라 중요한 일을 배치하세요.';
-    else summary = '숨 고르기가 필요한 한 주입니다. 무리한 확장보다 정비와 재충전에 집중하면 다음 흐름이 좋아집니다.';
+    if (avg >= 75) summary = tr('전반적으로 순풍이 부는 한 주입니다. 미뤄 온 도전을 꺼내기 좋은 타이밍이에요.');
+    else if (avg >= 60) summary = tr('무난한 흐름 속에 기회가 숨어 있는 한 주입니다. 좋은 날을 골라 중요한 일을 배치하세요.');
+    else summary = tr('숨 고르기가 필요한 한 주입니다. 무리한 확장보다 정비와 재충전에 집중하면 다음 흐름이 좋아집니다.');
 
     return { days, best, worst, avg, summary };
   }

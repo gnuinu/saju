@@ -5,6 +5,8 @@
 (function (global) {
   'use strict';
 
+  const { tr } = global.I18n;
+
   const svg = (box, body, cls) => `<svg class="${cls || 'art'}" viewBox="0 0 ${box}" aria-hidden="true">${body}</svg>`;
 
   /* ---------- 화면 아이콘 (선 그림, 24 x 24) ---------- */
@@ -67,7 +69,7 @@
     const awning = Array.from({ length: 11 }, (_, i) =>
       `<path d="M${35 + i * 30} 150h30v24a15 15 0 0 1-30 0z" fill="${i % 2 ? '#fff' : '#6b4be0'}"/>`).join('');
     const shelf = (x, y, names) => names.map((n, i) => `<g transform="translate(${x + i * 21} ${y}) scale(.3)">${GOODS[n]}</g>`).join('');
-    return `<svg class="storefront" viewBox="0 0 400 330" role="img" aria-label="밤에 불을 켠 운세 편의점">
+    return `<svg class="storefront" viewBox="0 0 400 330" role="img" aria-label="${tr('밤에 불을 켠 운세 편의점')}">
       <defs><linearGradient id="sf-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101a3a"/><stop offset="1" stop-color="#3a3f7c"/></linearGradient>
       <radialGradient id="sf-light" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".75"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient></defs>
       <rect width="400" height="330" fill="url(#sf-sky)"/>${stars}
@@ -86,7 +88,7 @@
       <g class="door door--r"><rect x="200" y="166" width="22" height="126" fill="#bfe3f2" fill-opacity=".7" stroke="#8f86bd" stroke-width="2"/><path d="M206 220v18" stroke="#5b3fc4" stroke-width="3" stroke-linecap="round"/></g>
       ${awning}
       <rect x="30" y="94" width="340" height="58" rx="8" fill="#fff"/><path d="M30 136h340v8a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#ffc93c"/>
-      <text x="200" y="127" text-anchor="middle" font-size="30" font-weight="900" fill="#4a30b5" letter-spacing="-1">운세 편의점</text>
+      <text x="200" y="127" text-anchor="middle" font-size="30" font-weight="900" fill="#4a30b5" letter-spacing="-1">${tr('운세 편의점')}</text>
       <circle cx="62" cy="116" r="13" fill="#6b4be0"/><text x="62" y="121" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">24</text>
       <path d="M341 102a14 14 0 1 1-17 21 13 13 0 0 0 17-21z" fill="#ffc93c"/>
     </svg>`;

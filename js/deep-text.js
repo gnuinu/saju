@@ -247,9 +247,9 @@
     정인: ['도움이 들어오는', '배우고 서류를 갖추기 좋아요. 어른이나 선배에게 연락해 보세요.', '준비만 길어지기 쉬워요. 완벽하지 않아도 먼저 내보이세요.'],
   };
 
-  global.DeepText = {
+  global.DeepText = global.I18n.over('DeepText', {
     HEAD, SEASON, GROUP, STRENGTH, FRAME, NEED_WHY, CLIMATE, NEED_DO, TOPICS, WORK_SIDE, MONEY, LOVE, LOVE_SEAT, STAR,
     PEOPLE, NOBLE, MIND, NOW, PAIR, DECADE, LEVEL, TURN, TIME,
-  };
+  });
   if (typeof module !== 'undefined' && module.exports) module.exports = global.DeepText;
 })(typeof window !== 'undefined' ? window : globalThis);
