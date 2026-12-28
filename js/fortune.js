@@ -88,6 +88,21 @@
     return { days, best, worst, avg, summary };
   }
 
+  /* 한 달 달력: 고른 일(total, love, money, work, health)의 점수로 그 달의 날을 견준다.
+   * 점수는 그날 '오늘의 운세'와 같은 값이다. best 는 from 날짜부터 남은 날 가운데 높은 세 날. */
+  function monthFortune(saju, year, month, kind, from) {
+    const days = [];
+    for (let i = 1, last = new Date(year, month, 0).getDate(); i <= last; i++) days.push(dailyFortune(saju, new Date(year, month - 1, i)));
+    const start = from ? dateKey(from) : '';
+    const best = days.filter(d => dateKey(d.date) >= start)
+      .sort((a, b) => b.scores[kind] - a.scores[kind] || a.date - b.date).slice(0, 3)
+      .sort((a, b) => a.date - b.date);
+    return { days, best, lead: new Date(year, month - 1, 1).getDay() };
+  }
+
+  /* 달 키 (달력 잠금 해제 단위) */
+  const monthKey = (y, m) => y + '-' + String(m).padStart(2, '0');
+
   /* 이번 주 키 (주간 운세 잠금 해제 단위) */
   function weekKey(d) {
     const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -98,6 +113,6 @@
 
   function pick(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
 
-  global.Fortune = { dailyFortune, weeklyFortune, dateKey, weekKey };
+  global.Fortune = { dailyFortune, weeklyFortune, monthFortune, dateKey, weekKey, monthKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.Fortune;
 })(typeof window !== 'undefined' ? window : globalThis);

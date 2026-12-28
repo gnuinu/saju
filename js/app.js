@@ -270,6 +270,7 @@
         <div class="home-side">
           <div class="card" id="attend-card"></div>
           <div id="weekly-section"></div>
+          <div id="month-section"></div>
           <div class="card work-card">
             <div class="work-goods">${Art.goods('milk')}${Art.goods('snack')}${Art.goods('can')}</div>
             <div><div class="card-title">${tr('진열 알바 구해요')}</div>
@@ -283,6 +284,7 @@
     $('#btn-receipt').addEventListener('click', () => openReceipt(f));
     renderAttend();
     renderWeekly();
+    renderMonth();
   }
 
   /* ---------- 출석 도장 카드 ---------- */
@@ -406,6 +408,76 @@
         }).join('')}
         <p class="muted" style="margin-top:10px;">${tr('가장 좋은 날에 중요한 약속·결정을 배치해 보세요.')}</p>
       </div>`;
+  }
+
+  /* ---------- 좋은 날 달력 (유료 상품) ---------- */
+  const DAY_KINDS = [['total', tr('무엇이든')], ['love', tr('만남')], ['money', tr('돈')], ['work', tr('일·시험')], ['health', tr('쉬는 날')]];
+  const cal = { next: false, kind: 'total', pick: null };
+
+  function renderMonth() {
+    const wrap = $('#month-section'), now = new Date();
+    const first = new Date(now.getFullYear(), now.getMonth() + (cal.next ? 1 : 0), 1);
+    const y = first.getFullYear(), m = first.getMonth() + 1, key = Fortune.monthKey(y, m);
+    const seg = `
+      <div class="seg cal-months">${[0, 1].map(i => {
+        const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+        return `<button type="button" class="seg-btn${cal.next === !!i ? ' active' : ''}" data-next="${i}" aria-pressed="${cal.next === !!i}">${i ? tr('다음 달') : tr('이번 달')} <small>${month(d.getMonth() + 1)}</small></button>`;
+      }).join('')}</div>`;
+    const bindMonths = () => wrap.querySelectorAll('[data-next]').forEach(b => b.addEventListener('click', () => {
+      cal.next = b.dataset.next === '1'; cal.pick = null; renderMonth();
+      wrap.querySelector(`[data-next="${b.dataset.next}"]`).focus({ preventScroll: true });
+    }));
+
+    if (!Store.isMonthUnlocked(key)) {
+      wrap.innerHTML = `
+        <div class="card">
+          ${seg}
+          <div class="product">
+            <div class="product-pic">${Art.goods('calendar')}</div>
+            <div class="product-info">
+              <h3>${tr('좋은 날 달력')}</h3>
+              <ul><li>${tr('만남, 돈, 일, 쉬는 날에 맞는 날')}</li><li>${tr('{0} 한 달의 날마다 점수와 풀이', month(m))}</li><li>${tr('한 번 사면 그 달 내내')}</li></ul>
+            </div>
+            <button class="btn-gold" id="btn-unlock-month">${Art.coin()} ${tr('{0}냥으로 사기', Store.PRICES.goodDays)}</button>
+          </div>
+        </div>`;
+      bindMonths();
+      $('#btn-unlock-month').addEventListener('click', () => {
+        if (!Store.unlockMonth(key)) return needCoins(tr('좋은 날 달력은 {0}냥이 필요해요.', Store.PRICES.goodDays));
+        renderCoins(true);
+        renderMonth();
+      });
+      return;
+    }
+
+    const r = Fortune.monthFortune(saju, y, m, cal.kind, now);
+    const today = todayKey(), at = (d) => Fortune.dateKey(d.date);
+    const sel = r.days.find(d => at(d) === cal.pick) || r.best[0] || r.days[r.days.length - 1];
+    const tone = (s) => s >= 80 ? 4 : s >= 70 ? 3 : s >= 58 ? 2 : 1;
+    wrap.innerHTML = `
+      <div class="card">
+        <div class="card-title">${tr('좋은 날 달력')}</div>
+        ${seg}
+        <div class="cal-kinds" role="group" aria-label="${tr('무엇을 할 날인가요')}">${DAY_KINDS.map(([k, name]) => `<button type="button" data-kind="${k}" aria-pressed="${k === cal.kind}">${name}</button>`).join('')}</div>
+        <div class="cal-grid">
+          ${[0, 1, 2, 3, 4, 5, 6].map(i => `<span class="cal-dow" aria-hidden="true">${day(i)}</span>`).join('')}
+          ${r.days.map((d, i) => {
+            const s = d.scores[cal.kind], best = r.best.includes(d);
+            const cls = ['cal-day', 't' + tone(s), best && 'best', at(d) < today && 'past', at(d) === today && 'today'].filter(Boolean).join(' ');
+            return `<button type="button" class="${cls}" data-day="${at(d)}" aria-pressed="${d === sel}"${i ? '' : ` style="grid-column-start:${r.lead + 1}"`} aria-label="${date(0, m, i + 1)}, ${tr('{0}점', s)}${best ? ', ' + tr('좋은 날') : ''}"><b>${i + 1}</b><small>${s}</small></button>`;
+          }).join('')}
+        </div>
+        <p class="muted cal-key"><i></i>${tr('남은 날 가운데 점수가 높은 세 날')}</p>
+        <div class="cal-pick" aria-live="polite">
+          <div class="cal-pick-head"><b>${date(0, m, sel.date.getDate())} (${day(sel.date.getDay())})</b><span class="muted">${tr('일진 {0}', read(sel.day.hanja, sel.day.name) || sel.day.hanja)}</span><span class="spacer"></span><b>${pts(sel.scores[cal.kind])}</b></div>
+          <p>${cal.kind === 'total' ? sel.headline : sel[cal.kind]}</p>
+          ${sel.relComment ? `<p class="muted">${sel.relComment}</p>` : ''}
+        </div>
+      </div>`;
+    bindMonths();
+    const again = (attr, v) => { renderMonth(); wrap.querySelector(`[data-${attr}="${v}"]`).focus({ preventScroll: true }); };
+    wrap.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => { cal.kind = b.dataset.kind; cal.pick = null; again('kind', b.dataset.kind); }));
+    wrap.querySelectorAll('[data-day]').forEach(b => b.addEventListener('click', () => { cal.pick = b.dataset.day; again('day', b.dataset.day); }));
   }
 
   /* ==================== 내 사주 ==================== */
@@ -1046,6 +1118,7 @@
     const left = Store.WORK_DAILY_LIMIT - Store.workCountToday(today);
     const items = [
       ['milk', tr('이번 주 운세'), tr('7일 동안의 흐름'), Store.PRICES.weekly, 'home', '#weekly-section'],
+      ['calendar', tr('좋은 날 달력'), tr('할 일에 맞는 날 고르기'), Store.PRICES.goodDays, 'home', '#month-section'],
       ['bento', tr('심층분석'), tr('고민별 답과 앞날의 흐름'), Store.PRICES.deepReport, 'saju', '#deep-section'],
       ['can', tr('타로 한 장 더'), tr('하루 한 장은 무료'), Store.PRICES.tarotExtra, 'tarot', null],
       ['snack', tr('항목별 궁합 풀이'), tr('상대 한 명마다 한 번'), Store.PRICES.match, 'match', '#match-result'],

@@ -15,6 +15,7 @@
 
   const PRICES = {
     weekly: 10,      // 주간 운세 (주 단위 잠금 해제)
+    goodDays: 15,    // 좋은 날 달력 (한 달마다)
     deepReport: 20,  // 심층분석 (영구 해제)
     tarotExtra: 5,   // 타로 추가 뽑기
     match: 30,       // 궁합 상세 풀이 (상대별 영구 해제)
@@ -116,6 +117,15 @@
     return true;
   }
 
+  // 좋은 날 달력 (한 달마다). 지난달 것은 다시 볼 일이 없어 최근 것만 남긴다
+  function isMonthUnlocked(key) { return (getState().monthKeys || []).indexOf(key) !== -1; }
+  function unlockMonth(key) {
+    if (isMonthUnlocked(key)) return true;
+    if (!spendCoins(PRICES.goodDays)) return false;
+    setState({ monthKeys: (getState().monthKeys || []).concat(key).slice(-6) });
+    return true;
+  }
+
   // 심층분석 (생일마다 영구). oldSig 는 예전 '심층 사주 리포트'를 산 손님을 위한 것
   function isDeepUnlocked(sig, oldSig) {
     const s = getState();
@@ -186,6 +196,7 @@
     canAttend, attend, stampCount,
     workCountToday, canWork, recordWork,
     isWeeklyUnlocked, unlockWeekly,
+    isMonthUnlocked, unlockMonth,
     isDeepUnlocked, unlockDeep,
     isMatchUnlocked, unlockMatch, getLastPartner, saveLastPartner,
     tarotDrawsToday, recordTarotDraw, payTarotExtra,

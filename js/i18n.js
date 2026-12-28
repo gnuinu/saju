@@ -90,7 +90,7 @@
 
   if (typeof document !== 'undefined') {
     document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
-    if (lang !== 'ko') document.write(`<script src="js/lang/${lang}.js?v=1227"><\/script>`);
+    if (lang !== 'ko') document.write(`<script src="js/lang/${lang}.js?v=1229"><\/script>`);
     addEventListener('DOMContentLoaded', () => {
       page();
       const sel = document.querySelector('#lang');
